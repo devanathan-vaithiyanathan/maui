@@ -146,7 +146,9 @@ namespace Microsoft.Maui.Controls
 				var animationManagerKey = _animationManagerKey;
 				Finished?.Invoke(this, EventArgs.Empty);
 				if (_animationManagerKey == animationManagerKey)
+				{
 					_animationManagerKey = 0;
+				}
 
 				Value = 0.0f;
 				return false;

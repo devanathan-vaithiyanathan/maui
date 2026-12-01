@@ -72,3 +72,4 @@ override Microsoft.Maui.Platform.MauiView.Hidden.set -> void
 Microsoft.Maui.ISearchBarClearButtonVisibility
 Microsoft.Maui.ISearchBarClearButtonVisibility.ClearButtonVisibility.get -> Microsoft.Maui.ClearButtonVisibility
 static Microsoft.Maui.Handlers.SearchBarHandler.MapClearButtonVisibility(Microsoft.Maui.Handlers.ISearchBarHandler! handler, Microsoft.Maui.ISearchBar! searchBar) -> void
+override Microsoft.Maui.Handlers.SearchBarHandler.SetVirtualView(Microsoft.Maui.IView! view) -> void

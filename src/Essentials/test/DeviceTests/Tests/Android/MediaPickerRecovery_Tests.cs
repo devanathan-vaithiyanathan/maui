@@ -7,6 +7,9 @@ using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using Android.App;
+using Android.Content;
+using Android.Content.PM;
+using Android.Provider;
 using Microsoft.Maui.ApplicationModel;
 using Microsoft.Maui.Media;
 using Microsoft.Maui.Storage;
@@ -514,14 +517,14 @@ namespace Microsoft.Maui.Essentials.DeviceTests.Shared
 		public async Task Video_Capture_Returned_Uri_Is_Copied_For_Live_Result_Without_Duplicate_Recovery()
 		{
 			var videoPath = CreateNonEmptyMediaFile(FileExtensions.Mp4);
-			using var permissions = TrackPickerUriPermissions();
 			var pendingCapture = MediaPickerRecoveryManager.BeginOperation(
 				RecoveredMediaPickerResultKind.CaptureVideo,
 				[],
 				PersistedPhotoProcessingOptions.Default);
 
-			Assert.True(MediaPickerRecoveryManager.RecordVideoCaptureCallbackResult(true, CreateContentUri(videoPath)));
+			Assert.True(await MediaPickerRecoveryManager.RecordVideoCaptureCallbackResultAsync(true, CreateContentUri(videoPath)));
 			Assert.Equal(PendingMediaPickerState.ResultAccepted, GetActiveOperation()?.State);
+			Assert.Empty(GetActiveOperation().PickerUriStrings);
 
 			var paths = await MediaPickerRecoveryManager.MaterializeAcceptedFilePathsAsync(
 				pendingCapture.Id, throwOnMaterializationFailure: true);
@@ -545,7 +548,6 @@ namespace Microsoft.Maui.Essentials.DeviceTests.Shared
 		public async Task Video_Capture_Returned_Uri_Is_Recovered_After_Process_Recreation()
 		{
 			var videoPath = CreateNonEmptyMediaFile(FileExtensions.Mp4);
-			using var permissions = TrackPickerUriPermissions();
 			var pendingCapture = MediaPickerRecoveryManager.BeginOperation(
 				RecoveredMediaPickerResultKind.CaptureVideo,
 				[],
@@ -568,6 +570,96 @@ namespace Microsoft.Maui.Essentials.DeviceTests.Shared
 			{
 				File.Delete(copiedPath);
 				File.Delete(videoPath);
+			}
+		}
+
+		[Fact]
+		public async Task Video_Capture_Callback_Opens_Source_Before_Returning_And_Persists_Only_Completed_Copy()
+		{
+			var videoPath = CreateNonEmptyMediaFile(FileExtensions.Mp4);
+			var expectedBytes = File.ReadAllBytes(videoPath);
+			var pendingCapture = MediaPickerRecoveryManager.BeginOperation(
+				RecoveredMediaPickerResultKind.CaptureVideo,
+				[],
+				PersistedPhotoProcessingOptions.Default);
+			MediaPickerRecoveryManager.SetPickerUriPermissionHandlersForTests(
+				_ => throw new InvalidOperationException("Camera URI grants are not persistable."),
+				_ => throw new InvalidOperationException("No persisted camera URI grant should be released."));
+
+			var recording = MediaPickerRecoveryManager.RecordVideoCaptureCallbackResultAsync(true, CreateContentUri(videoPath));
+			File.Delete(videoPath);
+			Assert.True(await recording);
+			var accepted = Assert.IsType<PendingMediaPickerOperation>(GetActiveOperation());
+			var copiedPath = Assert.Single(accepted.FilePaths);
+			try
+			{
+				Assert.Empty(accepted.PickerUriStrings);
+				SimulateProcessRecreation();
+				var result = Assert.Single(await MediaPicker.GetRecoveredMediaPickerResultsAsync());
+				Assert.Equal(pendingCapture.Id, result.Id);
+				Assert.Equal(expectedBytes, File.ReadAllBytes(GetSingleRecoveredFile(result).FullPath));
+			}
+			finally
+			{
+				File.Delete(copiedPath);
+			}
+		}
+
+		[Fact]
+		[Trait(Traits.InteractionType, Traits.InteractionTypes.Human)]
+		public async Task Video_Capture_From_External_Camera_Recovers_After_Temporary_Grant_Is_Revoked()
+		{
+			// Run with storage permissions denied and a camera that returns only a temporary read grant.
+			await Permissions.EnsureGrantedAsync<Permissions.Camera>();
+			var pendingCapture = MediaPickerRecoveryManager.BeginOperation(
+				RecoveredMediaPickerResultKind.CaptureVideo,
+				[],
+				PersistedPhotoProcessingOptions.Default);
+			SimulateProcessRecreation();
+			AndroidUri returnedUri = null;
+			Task<bool> recording = null;
+			string copiedPath = null;
+			try
+			{
+				await MainThread.InvokeOnMainThreadAsync(async () =>
+				{
+					using var intent = new Intent(MediaStore.ActionVideoCapture);
+					await IntermediateActivity.StartAsync(intent, PlatformUtils.requestCodeMediaCapture, onResult: result =>
+					{
+						Assert.False(result.Flags.HasFlag(ActivityFlags.GrantPersistableUriPermission));
+						returnedUri = result.Data ?? throw new IOException("The camera did not return a video URI.");
+						recording = MediaPickerRecoveryManager.RecordVideoCaptureCallbackResultAsync(true, returnedUri);
+					});
+				});
+				Assert.NotNull(recording);
+				Assert.True(await recording.WaitAsync(TimeSpan.FromMinutes(2)));
+				copiedPath = Assert.Single(GetActiveOperation().FilePaths);
+
+				var context = Application.Context;
+				for (var attempt = 0; attempt < 50 &&
+					context.CheckUriPermission(returnedUri, global::Android.OS.Process.MyPid(), global::Android.OS.Process.MyUid(),
+						ActivityFlags.GrantReadUriPermission) == Permission.Granted; attempt++)
+				{
+					await Task.Delay(100);
+				}
+
+				Assert.NotEqual(Permission.Granted, context.CheckUriPermission(returnedUri,
+					global::Android.OS.Process.MyPid(), global::Android.OS.Process.MyUid(), ActivityFlags.GrantReadUriPermission));
+				Assert.Throws<global::Java.Lang.SecurityException>(() =>
+				{
+					using var stream = context.ContentResolver.OpenInputStream(returnedUri);
+				});
+
+				var result = Assert.Single(await MediaPicker.GetRecoveredMediaPickerResultsAsync());
+				Assert.Equal(pendingCapture.Id, result.Id);
+				Assert.Equal(copiedPath, GetSingleRecoveredFile(result).FullPath);
+				Assert.True(MediaPickerRecoveryManager.IsFileAvailable(copiedPath));
+			}
+			finally
+			{
+				if (copiedPath is not null)
+					File.Delete(copiedPath);
+				MediaPickerRecoveryManager.ClearActiveOperation(pendingCapture.Id);
 			}
 		}
 
@@ -599,7 +691,7 @@ namespace Microsoft.Maui.Essentials.DeviceTests.Shared
 				[capturePath],
 				PersistedPhotoProcessingOptions.Default);
 
-			Assert.True(MediaPickerRecoveryManager.RecordVideoCaptureCallbackResult(true, null));
+			Assert.True(await MediaPickerRecoveryManager.RecordVideoCaptureCallbackResultAsync(true, null));
 			var paths = await MediaPickerRecoveryManager.MaterializeAcceptedFilePathsAsync(
 				pendingCapture.Id, throwOnMaterializationFailure: true);
 

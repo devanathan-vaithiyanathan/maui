@@ -286,14 +286,15 @@ internal static class MediaPickerRecoveryManager
 	// AndroidX calls this when it delivers a capture result, but the original launch task is not active in this process.
 	internal static async Task RecoverOrphanedCaptureResultAsync(RecoveredMediaPickerResultKind kind, bool success)
 		=> await RecoverOrphanedOperationResultAsync(
-			() => RecordCaptureCallbackResult(kind, success),
+			() => Task.FromResult(RecordCaptureCallbackResult(kind, success)),
 			"Unable to recover media capture result").ConfigureAwait(false);
 
-	internal static bool RecordVideoCaptureCallbackResult(bool success, AndroidUri? uri)
+	internal static async Task<bool> RecordVideoCaptureCallbackResultAsync(bool success, AndroidUri? uri)
 	{
+		PendingMediaPickerOperation? operation;
 		lock (Locker)
 		{
-			var operation = MediaPickerRecoveryStore.ReadActiveOperation();
+			operation = MediaPickerRecoveryStore.ReadActiveOperation();
 			if (operation?.Kind != RecoveredMediaPickerResultKind.CaptureVideo)
 				return false;
 
@@ -301,9 +302,27 @@ internal static class MediaPickerRecoveryManager
 				return RecordCaptureCallbackResult(RecoveredMediaPickerResultKind.CaptureVideo, success);
 		}
 
-		return RecordPickCallbackResult(
-			operation => operation.Kind == RecoveredMediaPickerResultKind.CaptureVideo,
-			!success || uri is null || uri.Equals(AndroidUri.Empty) ? [] : [uri]);
+		if (!success || uri is null || uri.Equals(AndroidUri.Empty))
+		{
+			ClearActiveOperation(operation.Id);
+			return true;
+		}
+
+		// A camera result need not offer persistable permission. Keep the stream open while
+		// copying, and publish accepted state only after the app-owned file is complete.
+		var path = await MediaPickerImplementation.CopyCapturedVideoToCacheAsync(uri).ConfigureAwait(false);
+		lock (Locker)
+		{
+			var current = MediaPickerRecoveryStore.ReadActiveOperation();
+			if (current?.Id == operation.Id)
+			{
+				MediaPickerRecoveryStore.WriteActiveOperation(current.WithAcceptedFiles([path]));
+				return true;
+			}
+		}
+
+		File.Delete(path);
+		return false;
 	}
 
 	internal static void RecoverOrphanedVideoCaptureResult(bool success, AndroidUri? uri)
@@ -313,7 +332,7 @@ internal static class MediaPickerRecoveryManager
 
 	internal static async Task RecoverOrphanedVideoCaptureResultAsync(bool success, AndroidUri? uri)
 		=> await RecoverOrphanedOperationResultAsync(
-			() => RecordVideoCaptureCallbackResult(success, uri),
+			() => RecordVideoCaptureCallbackResultAsync(success, uri),
 			"Unable to recover video capture result").ConfigureAwait(false);
 
 	internal static bool RecordSinglePickCallbackResult(AndroidUri? uri)
@@ -333,7 +352,7 @@ internal static class MediaPickerRecoveryManager
 
 	internal static async Task RecoverOrphanedSinglePickResultAsync(AndroidUri? uri)
 		=> await RecoverOrphanedOperationResultAsync(
-			() => RecordSinglePickCallbackResult(uri),
+			() => Task.FromResult(RecordSinglePickCallbackResult(uri)),
 			"Unable to recover picked media result").ConfigureAwait(false);
 
 	internal static void RecoverOrphanedMultiplePickResult(IReadOnlyList<AndroidUri>? uris)
@@ -343,7 +362,7 @@ internal static class MediaPickerRecoveryManager
 
 	internal static async Task RecoverOrphanedMultiplePickResultAsync(IReadOnlyList<AndroidUri>? uris)
 		=> await RecoverOrphanedOperationResultAsync(
-			() => RecordMultiplePickCallbackResult(uris),
+			() => Task.FromResult(RecordMultiplePickCallbackResult(uris)),
 			"Unable to recover picked media results").ConfigureAwait(false);
 
 	static void ObserveOrphanedRecoveryTask(Task task, string failureMessage)
@@ -652,13 +671,13 @@ internal static class MediaPickerRecoveryManager
 		   !uri.Equals(AndroidUri.Empty) &&
 		   string.Equals(uri.Scheme, FileSystemUtils.UriSchemeContent, StringComparison.OrdinalIgnoreCase);
 
-	static async Task RecoverOrphanedOperationResultAsync(Func<bool> recordResult, string failureMessage)
+	static async Task RecoverOrphanedOperationResultAsync(Func<Task<bool>> recordResult, string failureMessage)
 	{
 		IReadOnlyList<RecoveredMediaPickerResult>? waiterResults = null;
 
 		try
 		{
-			if (!recordResult())
+			if (!await recordResult().ConfigureAwait(false))
 			{
 				return;
 			}

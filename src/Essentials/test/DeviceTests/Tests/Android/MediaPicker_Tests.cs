@@ -10,6 +10,7 @@ using Microsoft.Maui.ApplicationModel;
 using Microsoft.Maui.Media;
 using Microsoft.Maui.Storage;
 using Xunit;
+using AndroidUri = global::Android.Net.Uri;
 using Path = System.IO.Path;
 
 namespace Microsoft.Maui.Essentials.DeviceTests.Shared
@@ -21,11 +22,11 @@ namespace Microsoft.Maui.Essentials.DeviceTests.Shared
 		public void VideoCapture_Without_OutputUri_Preserves_Camera_Result()
 		{
 			using var contract = new CaptureVideoResultContract();
-			using var captureIntent = contract.CreateIntent(Application.Context, Android.Net.Uri.Empty);
+			using var captureIntent = contract.CreateIntent(Application.Context, AndroidUri.Empty);
 			Assert.Equal(MediaStore.ActionVideoCapture, captureIntent.Action);
 			Assert.False(captureIntent.HasExtra(MediaStore.ExtraOutput));
 
-			using var videoUri = Android.Net.Uri.Parse("content://media/external/video/media/42");
+			using var videoUri = AndroidUri.Parse("content://media/external/video/media/42");
 			using var resultIntent = new Intent().SetData(videoUri);
 			using var result = Assert.IsType<ActivityResult>(contract.ParseResult((int)Result.Ok, resultIntent));
 			Assert.Equal((int)Result.Ok, result.ResultCode);
@@ -36,7 +37,7 @@ namespace Microsoft.Maui.Essentials.DeviceTests.Shared
 		public void VideoCapture_With_OutputUri_Grants_Camera_Read_And_Write_Access()
 		{
 			using var contract = new CaptureVideoResultContract();
-			using var outputUri = Android.Net.Uri.Parse("content://test.fileProvider/capture.mp4");
+			using var outputUri = AndroidUri.Parse("content://test.fileProvider/capture.mp4");
 			using var captureIntent = contract.CreateIntent(Application.Context, outputUri);
 
 			Assert.True(captureIntent.HasExtra(MediaStore.ExtraOutput));

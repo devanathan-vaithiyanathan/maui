@@ -103,6 +103,7 @@ namespace Microsoft.Maui.Media
 				var activity = ActivityStateManager.Default.GetCurrentActivity(true);
 
 				string capturePath = null;
+				var alreadyInGallery = false;
 
 				var useActivityResultCapture = activity is ComponentActivity;
 
@@ -114,13 +115,13 @@ namespace Microsoft.Maui.Media
 				}
 				else
 				{
-					capturePath = useActivityResultCapture
+					(capturePath, alreadyInGallery) = useActivityResultCapture
 						? await CaptureVideoWithActivityResultAsync((ComponentActivity)activity, options)
-						: await CaptureVideoAsync(captureIntent);
+						: await CaptureVideoAsync(captureIntent, options?.SaveToGallery == true);
 				}
 
 				// Save to gallery if requested
-				if (capturePath is not null && options?.SaveToGallery == true)
+				if (capturePath is not null && options?.SaveToGallery == true && !alreadyInGallery)
 				{
 					await SaveToGalleryAsync(capturePath, photo);
 				}
@@ -164,21 +165,23 @@ namespace Microsoft.Maui.Media
 			}
 		}
 
-		async Task<string> CaptureVideoWithActivityResultAsync(ComponentActivity launchingActivity, MediaPickerOptions options)
+		internal static (string Path, AndroidUri Uri) CreateVideoCaptureOutput(bool saveToGallery)
 		{
-			string capturePath = null;
-			var outputUri = AndroidUri.Empty;
-
-			// Keep the .NET 10 workaround for Android 12's pending MediaStore ownership.
-			// On other versions, use the finalized video URI returned by the camera.
-			if (OperatingSystem.IsAndroidVersionAtLeast(31) && !OperatingSystem.IsAndroidVersionAtLeast(33))
+			// A camera-owned result can be published to MediaStore, so require gallery opt-in.
+			// Keep app-owned output on Android 12 to avoid pending MediaStore ownership errors.
+			if (saveToGallery && (!OperatingSystem.IsAndroidVersionAtLeast(31) || OperatingSystem.IsAndroidVersionAtLeast(33)))
 			{
-				var fileName = Guid.NewGuid().ToString("N") + FileExtensions.Mp4;
-				var captureFile = FileSystemUtils.GetTemporaryFile(Application.Context.CacheDir, fileName);
-				capturePath = captureFile.AbsolutePath;
-				outputUri = FileProvider.GetUriForFile(captureFile);
+				return (null, AndroidUri.Empty);
 			}
 
+			var fileName = Guid.NewGuid().ToString("N") + FileExtensions.Mp4;
+			var captureFile = FileSystemUtils.GetTemporaryFile(Application.Context.CacheDir, fileName);
+			return (captureFile.AbsolutePath, FileProvider.GetUriForFile(captureFile));
+		}
+
+		async Task<(string Path, bool AlreadyInGallery)> CaptureVideoWithActivityResultAsync(ComponentActivity launchingActivity, MediaPickerOptions options)
+		{
+			var (capturePath, outputUri) = CreateVideoCaptureOutput(options?.SaveToGallery == true);
 			var pendingOperation = await MediaPickerRecoveryManager.BeginOperationWithRecoveryAsync(
 				RecoveredMediaPickerResultKind.CaptureVideo,
 				capturePath is null ? [] : [capturePath],
@@ -187,16 +190,17 @@ namespace Microsoft.Maui.Media
 			try
 			{
 				var result = await CaptureVideoForResult.Instance.Launch(launchingActivity, outputUri);
+				await result.Completion;
 
 				if (result.ResultCode != (int)Result.Ok)
 				{
-					return null;
+					return (null, false);
 				}
 
 				var acceptedPaths = await MediaPickerRecoveryManager.MaterializeAcceptedFilePathsAsync(
 					pendingOperation.Id, throwOnMaterializationFailure: true);
 				var path = acceptedPaths.FirstOrDefault();
-				return MediaPickerRecoveryManager.IsFileAvailable(path) ? path : null;
+				return (MediaPickerRecoveryManager.IsFileAvailable(path) ? path : null, result.AlreadyInGallery);
 			}
 			finally
 			{
@@ -383,44 +387,95 @@ namespace Microsoft.Maui.Media
 			return captureFile.AbsolutePath;
 		}
 
-		async Task<string> CaptureVideoAsync(Intent captureIntent)
+		async Task<(string Path, bool AlreadyInGallery)> CaptureVideoAsync(Intent captureIntent, bool saveToGallery)
 		{
-			// On Android 12 (API 31-32), the camera app creates the video in MediaStore as a pending item.
-			// Android 12 strictly enforces ownership via requireOwnershipForItem() and throws
-			// IllegalStateException when another app tries to read the pending URI.
-			// Fix: Use the same FileProvider + ExtraOutput approach as CapturePhotoAsync.
-			if (OperatingSystem.IsAndroidVersionAtLeast(31) && !OperatingSystem.IsAndroidVersionAtLeast(33))
+			var (capturePath, outputUri) = CreateVideoCaptureOutput(saveToGallery);
+			if (capturePath is not null)
 			{
-				var fileName = Guid.NewGuid().ToString("N") + FileExtensions.Mp4;
-				var tmpFile = FileSystemUtils.GetTemporaryFile(Application.Context.CacheDir, fileName);
-
-				AndroidUri outputUri = null;
-
 				void OnCreate(Intent intent)
 				{
-					outputUri ??= FileProvider.GetUriForFile(tmpFile);
 					intent.PutExtra(MediaStore.ExtraOutput, outputUri);
 				}
 
 				await IntermediateActivity.StartAsync(captureIntent, PlatformUtils.requestCodeMediaCapture, OnCreate);
 
-				return tmpFile.AbsolutePath;
+				return (capturePath, false);
 			}
 
-			string path = null;
+			Task<string> copyTask = null;
+			var alreadyInGallery = false;
 
 			void OnResult(Intent intent)
 			{
-				// The uri returned is only temporary and only lives as long as the Activity that requested it,
-				// so this means that it will always be cleaned up by the time we need it because we are using
-				// an intermediate activity.
-				path = FileSystemUtils.EnsurePhysicalPath(intent.Data);
+				alreadyInGallery = IsVideoSavedToGallery(intent.Data);
+				copyTask = CopyCapturedVideoToCacheAsync(intent.Data);
 			}
 
 			// Start the capture process
 			await IntermediateActivity.StartAsync(captureIntent, PlatformUtils.requestCodeMediaCapture, onResult: OnResult);
 
-			return path;
+			return (copyTask is null ? null : await copyTask, alreadyInGallery);
+		}
+
+		internal static async Task<string> CopyCapturedVideoToCacheAsync(AndroidUri uri)
+		{
+			if (uri is null || uri.Equals(AndroidUri.Empty))
+				throw new IOException("The camera did not return a video URI.");
+
+			// Open before the first await: the receiving activity may lose its temporary URI grant.
+			using var input = string.Equals(uri.Scheme, FileSystemUtils.UriSchemeFile, StringComparison.OrdinalIgnoreCase)
+				? File.OpenRead(FileSystemUtils.EnsurePhysicalPath(uri))
+				: Application.Context.ContentResolver.OpenInputStream(uri)
+					?? throw new IOException("Unable to open the captured video.");
+			var captureFile = FileSystemUtils.GetTemporaryFile(Application.Context.CacheDir, Guid.NewGuid().ToString("N") + FileExtensions.Mp4);
+			var path = captureFile.AbsolutePath;
+
+			try
+			{
+				await Task.Run(async () =>
+				{
+					using var output = File.Create(path);
+					await input.CopyToAsync(output).ConfigureAwait(false);
+				}).ConfigureAwait(false);
+
+				if (!MediaPickerRecoveryManager.IsFileAvailable(path))
+					throw new IOException("The camera returned an empty video.");
+
+				return path;
+			}
+			catch (Exception copyException)
+			{
+				try
+				{
+					File.Delete(path);
+				}
+				catch (Exception cleanupException)
+				{
+					throw new System.AggregateException("Unable to copy the captured video and remove the incomplete cache file.", copyException, cleanupException);
+				}
+
+				throw;
+			}
+		}
+
+		internal static bool IsVideoSavedToGallery(AndroidUri uri)
+		{
+			if (uri is null ||
+				!string.Equals(uri.Scheme, FileSystemUtils.UriSchemeContent, StringComparison.OrdinalIgnoreCase) ||
+				!string.Equals(uri.Authority, MediaStore.Authority, StringComparison.Ordinal))
+				return false;
+
+			var segments = uri.PathSegments;
+			if (segments.Count != 4 || segments[0] == "internal" || segments[1] != "video" || segments[2] != "media")
+				return false;
+
+			var column = OperatingSystem.IsAndroidVersionAtLeast(29) ? MediaStore.IMediaColumns.IsPending : IBaseColumns.Id;
+			using var cursor = Application.Context.ContentResolver.Query(uri, [column], null, null, null)
+				?? throw new IOException("Unable to inspect the captured video's gallery entry.");
+			if (!cursor.MoveToFirst())
+				throw new IOException("The captured video's gallery entry is no longer available.");
+
+			return !OperatingSystem.IsAndroidVersionAtLeast(29) || cursor.GetInt(0) == 0;
 		}
 
 		/// <summary>

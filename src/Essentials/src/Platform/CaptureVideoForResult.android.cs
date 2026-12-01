@@ -1,8 +1,9 @@
-﻿using System;
+﻿#nullable enable
+using System;
+using System.Threading.Tasks;
 using Android.App;
 using Android.Content;
 using Android.Provider;
-using AndroidX.Activity.Result;
 using AndroidX.Activity.Result.Contract;
 using Microsoft.Maui.Media;
 using AndroidUri = Android.Net.Uri;
@@ -13,7 +14,7 @@ namespace Microsoft.Maui.ApplicationModel;
 /// <summary>
 /// Preserves the camera's returned video URI as well as the result code for capture recovery.
 /// </summary>
-internal class CaptureVideoForResult : ActivityForResultRequest<CaptureVideoResultContract, ActivityResult>
+internal class CaptureVideoForResult : ActivityForResultRequest<CaptureVideoResultContract, CaptureVideoResult>
 {
 	static readonly Lazy<CaptureVideoForResult> LazyInstance = new(() => new CaptureVideoForResult());
 
@@ -23,30 +24,51 @@ internal class CaptureVideoForResult : ActivityForResultRequest<CaptureVideoResu
 	{
 	}
 
-	protected override void OnActivityResultForActiveLaunch(ActivityResult result)
-		=> MediaPickerRecoveryManager.RecordVideoCaptureCallbackResult(
-			result.ResultCode == (int)Result.Ok, result.Data?.Data);
+	protected override void OnActivityResultForActiveLaunch(CaptureVideoResult result)
+		=> result.Completion = RecordActiveResultAsync(result);
 
-	protected override void OnActivityResultForOrphanedLaunch(ActivityResult result)
+	static async Task RecordActiveResultAsync(CaptureVideoResult result)
+	{
+		var success = result.ResultCode == (int)Result.Ok;
+		result.AlreadyInGallery = success && MediaPickerImplementation.IsVideoSavedToGallery(result.Data?.Data);
+		await MediaPickerRecoveryManager.RecordVideoCaptureCallbackResultAsync(success, result.Data?.Data).ConfigureAwait(false);
+	}
+
+	protected override void OnActivityResultForOrphanedLaunch(CaptureVideoResult result)
 		=> MediaPickerRecoveryManager.RecoverOrphanedVideoCaptureResult(
 			result.ResultCode == (int)Result.Ok, result.Data?.Data);
 }
 
 internal sealed class CaptureVideoResultContract : ActivityResultContract
 {
-	public override Intent CreateIntent(Context context, JavaObject input)
+	public override Intent CreateIntent(Context context, JavaObject? input)
 	{
 		var intent = new Intent(MediaStore.ActionVideoCapture);
 		intent.AddFlags(ActivityFlags.GrantReadUriPermission | ActivityFlags.GrantWriteUriPermission);
 
-		// Some cameras cannot finalize an MP4 when given EXTRA_OUTPUT. Let the camera
-		// own the output unless Android 12's pending MediaStore ownership requires it.
 		if (input is AndroidUri outputUri && !outputUri.Equals(AndroidUri.Empty))
 			intent.PutExtra(MediaStore.ExtraOutput, outputUri);
 
 		return intent;
 	}
 
-	public override JavaObject ParseResult(int resultCode, Intent intent)
-		=> new ActivityResult(resultCode, intent);
+	public override JavaObject ParseResult(int resultCode, Intent? intent)
+		=> new CaptureVideoResult(resultCode, intent);
+}
+
+internal sealed class CaptureVideoResult(int resultCode, Intent? data) : JavaObject
+{
+	Task? completion;
+
+	public int ResultCode { get; } = resultCode;
+
+	public Intent? Data { get; } = data;
+
+	public bool AlreadyInGallery { get; set; }
+
+	public Task Completion
+	{
+		get => completion ?? throw new InvalidOperationException("The video capture callback has not started processing the result.");
+		set => completion = value;
+	}
 }

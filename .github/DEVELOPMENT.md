@@ -74,6 +74,29 @@ Use ‘main’ for bug fixes that don’t require API changes. For new features 
 
 - [Testing Wiki](https://github.com/dotnet/maui/wiki/Testing)
 
+For manual Controls device testing on iOS/Mac Catalyst, set
+`MauiTestInteractive` to `true` in `Controls.DeviceTests.csproj.user`:
+
+```xml
+<Project>
+  <PropertyGroup Condition="'$(Configuration)' == 'Debug'">
+    <MauiTestInteractive>true</MauiTestInteractive>
+  </PropertyGroup>
+</Project>
+```
+
+Deploy the Debug app to browse and search tests, select one, and choose
+**Run selected test**. Tests do not start automatically in this mode, and the
+page stays open for subsequent runs. Selecting a theory runs all its data rows.
+Configured excluded categories are omitted from the list. This manual browser
+does not produce TRX reports or apply the automated runner's metadata filters.
+It is not enabled for Android or Windows.
+
+The default remains the automated headless runner. When the local Debug opt-in
+above is present, automated Debug builds must explicitly set
+`-p:MauiTestInteractive=false`. Release builds remain headless unless the property
+is explicitly enabled.
+
 ## Generating PublicAPI Files
 
 If you've added new public APIs and are getting build errors about missing API declarations, you'll need to update the PublicAPI files. You can generate the PublicAPI files manually by building a project with the `PublicApiType=Generate` property:

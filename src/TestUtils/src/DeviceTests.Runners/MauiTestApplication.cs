@@ -1,6 +1,8 @@
 #nullable enable
 using System;
 using System.IO;
+using System.Linq;
+using System.Reflection;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.DependencyInjection;
@@ -9,8 +11,6 @@ using Microsoft.Maui.TestUtils.DeviceTests.Runners.HeadlessRunner;
 #if WINDOWS
 using System.ComponentModel;
 using System.Diagnostics;
-using System.Linq;
-using System.Reflection;
 using System.Runtime.InteropServices;
 using Microsoft.Maui.Dispatching;
 #endif
@@ -24,6 +24,15 @@ class MauiTestApplication : Application
 {
 	protected override Window CreateWindow(IActivationState? activationState)
 	{
+#if IOS || MACCATALYST
+		var testOptions = IPlatformApplication.Current!.Services.GetRequiredService<TestOptions>();
+		if (testOptions.TestAssembly.GetCustomAttributes<AssemblyMetadataAttribute>()
+			.Any(attribute => attribute.Key == "MauiTestInteractive"
+				&& string.Equals(attribute.Value, "true", StringComparison.OrdinalIgnoreCase)))
+		{
+			return new Window(new InteractiveTestPage(testOptions));
+		}
+#endif
 		var page = new ContentPage();
 #if WINDOWS || IOS || MACCATALYST
 		int started = 0;

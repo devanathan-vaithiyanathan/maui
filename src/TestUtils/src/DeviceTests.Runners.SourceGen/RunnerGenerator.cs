@@ -59,6 +59,10 @@ namespace Microsoft.Maui.TestUtils.DeviceTests.Runners.SourceGen
 				[global::Android.App.Activity(
 					Name = "{{ApplicationId}}.TestActivity",
 					Theme = "@style/Maui.MainTheme.NoActionBar",
+			#if MAUI_TEST_INTERACTIVE
+					MainLauncher = true,
+					Exported = true,
+			#endif
 					ConfigurationChanges =
 						global::Android.Content.PM.ConfigChanges.ScreenSize |
 						global::Android.Content.PM.ConfigChanges.Orientation |

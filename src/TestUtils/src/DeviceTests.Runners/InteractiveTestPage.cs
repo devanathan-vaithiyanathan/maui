@@ -1,4 +1,3 @@
-#if IOS || MACCATALYST
 #nullable enable
 using System;
 using System.Collections.Concurrent;
@@ -28,7 +27,7 @@ sealed class InteractiveTestPage : ContentPage
 	internal InteractiveTestPage(TestOptions options)
 	{
 		_options = options;
-		Title = "Controls Tests";
+		Title = "Device Tests";
 		_tests.ItemTemplate = new DataTemplate(() =>
 		{
 			var label = new Label { Padding = new Thickness(8) };
@@ -37,7 +36,15 @@ sealed class InteractiveTestPage : ContentPage
 		});
 		_search.IsEnabled = false;
 		_search.TextChanged += (_, _) => FilterTests();
-		_tests.SelectionChanged += (_, _) => _run.IsEnabled = _tests.SelectedItem is ITestCase;
+		_tests.SelectionChanged += (_, _) =>
+		{
+			var selected = _tests.SelectedItem as ITestCase;
+			_run.IsEnabled = selected is not null;
+			_outcome.Text = string.Empty;
+			_outcome.ClearValue(Label.TextColorProperty);
+			_results.Text = string.Empty;
+			_status.Text = selected is null ? "Select a test to run." : $"Selected: {selected.TestCaseDisplayName}";
+		};
 		_run.Clicked += async (_, _) => await RunSelectedTestAsync();
 		Loaded += async (_, _) =>
 		{
@@ -75,7 +82,7 @@ sealed class InteractiveTestPage : ContentPage
 		try
 		{
 			TestContext.SetForInitialization(null, false, false);
-			await using var framework = new XunitTestFramework();
+			await using var framework = CreateTestFramework();
 			var discoveryOptions = TestFrameworkOptions.ForDiscovery(new TestAssemblyConfiguration());
 			// Enumerate theory data only when the selected method runs.
 			discoveryOptions.SetPreEnumerateTheories(false);
@@ -134,6 +141,7 @@ sealed class InteractiveTestPage : ContentPage
 			return;
 
 		_search.IsEnabled = _tests.IsEnabled = _run.IsEnabled = false;
+		_outcome.ClearValue(Label.TextColorProperty);
 		_outcome.Text = "Running...";
 		_results.Text = string.Empty;
 		_status.Text = $"Running: {selected.TestCaseDisplayName}";
@@ -141,7 +149,7 @@ sealed class InteractiveTestPage : ContentPage
 		{
 			var sink = new ResultSink();
 			TestContext.SetForInitialization(sink, false, false);
-			await using (var framework = new XunitTestFramework())
+			await using (var framework = CreateTestFramework())
 			{
 				var executionOptions = TestFrameworkOptions.ForExecution(new TestAssemblyConfiguration());
 				executionOptions.SetParallelMode(ParallelMode.None);
@@ -153,9 +161,22 @@ sealed class InteractiveTestPage : ContentPage
 			if (summary.TestsTotal == 0)
 				throw new InvalidOperationException("The selected test run executed no tests.");
 
-			var passed = summary.TestsFailed == 0 && sink.Failures.IsEmpty;
-			_outcome.Text = passed ? "Passed" : "Failed";
-			_outcome.TextColor = passed ? Colors.Green : Colors.Red;
+			if (summary.TestsFailed > 0 || !sink.Failures.IsEmpty)
+			{
+				_outcome.Text = "Failed";
+				_outcome.TextColor = Colors.Red;
+			}
+			else if (summary.TestsSkipped == summary.TestsTotal)
+				_outcome.Text = "Skipped";
+			else if (summary.TestsNotRun == summary.TestsTotal)
+				_outcome.Text = "Not run";
+			else if (summary.TestsSkipped > 0 || summary.TestsNotRun > 0)
+				_outcome.Text = "Incomplete";
+			else
+			{
+				_outcome.Text = "Passed";
+				_outcome.TextColor = Colors.Green;
+			}
 			_status.Text = $"Total: {summary.TestsTotal}, Failed: {summary.TestsFailed}, Skipped: {summary.TestsSkipped}, Not run: {summary.TestsNotRun}";
 			_results.Text = string.Join(Environment.NewLine, sink.Failures);
 			if (!sink.Failures.IsEmpty)
@@ -170,6 +191,15 @@ sealed class InteractiveTestPage : ContentPage
 			_search.IsEnabled = _tests.IsEnabled = true;
 			_run.IsEnabled = _tests.SelectedItem is ITestCase;
 		}
+	}
+
+	static XunitTestFramework CreateTestFramework()
+	{
+#if WINDOWS
+		return new WindowsUiTestFramework();
+#else
+		return new XunitTestFramework();
+#endif
 	}
 
 	void ShowError(string message, Exception exception)
@@ -202,4 +232,3 @@ sealed class InteractiveTestPage : ContentPage
 		}
 	}
 }
-#endif

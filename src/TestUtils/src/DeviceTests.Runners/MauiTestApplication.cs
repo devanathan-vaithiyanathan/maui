@@ -24,15 +24,23 @@ class MauiTestApplication : Application
 {
 	protected override Window CreateWindow(IActivationState? activationState)
 	{
-#if IOS || MACCATALYST
 		var testOptions = IPlatformApplication.Current!.Services.GetRequiredService<TestOptions>();
-		if (testOptions.TestAssembly.GetCustomAttributes<AssemblyMetadataAttribute>()
+		var interactive = testOptions.TestAssembly.GetCustomAttributes<AssemblyMetadataAttribute>()
 			.Any(attribute => attribute.Key == "MauiTestInteractive"
-				&& string.Equals(attribute.Value, "true", StringComparison.OrdinalIgnoreCase)))
-		{
-			return new Window(new InteractiveTestPage(testOptions));
-		}
+				&& string.Equals(attribute.Value, "true", StringComparison.OrdinalIgnoreCase));
+#if ANDROID
+		interactive = interactive && MauiTestInstrumentation.Current is null;
 #endif
+		if (interactive)
+		{
+			var interactivePage = new InteractiveTestPage(testOptions);
+#if WINDOWS
+			WindowsUiTestFramework.ConfigureDispatcher(action => interactivePage.Dispatcher.DispatchAsync(action));
+#elif MACCATALYST
+			interactivePage.Loaded += (_, _) => ActivateCatalystApplication();
+#endif
+			return new Window(interactivePage);
+		}
 		var page = new ContentPage();
 #if WINDOWS || IOS || MACCATALYST
 		int started = 0;

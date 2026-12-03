@@ -13,10 +13,11 @@ public abstract class MauiTestActivity : MauiAppCompatActivity
 	protected override void OnPostResume()
 	{
 		base.OnPostResume();
-		if (Interlocked.Exchange(ref _started, 1) != 0)
+		var instrumentation = MauiTestInstrumentation.Current;
+		if (instrumentation is null || Interlocked.Exchange(ref _started, 1) != 0)
 			return;
 
-		MauiTestInstrumentation.Current.CurrentExecutionContext = this;
+		instrumentation.CurrentExecutionContext = this;
 		_ = RunTestsAsync();
 	}
 

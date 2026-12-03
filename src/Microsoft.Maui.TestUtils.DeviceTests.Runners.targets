@@ -5,6 +5,12 @@
     <DisableArcadeTestFramework>true</DisableArcadeTestFramework>
   </PropertyGroup>
 
+  <!-- The interactive browser must launch the activity instead of instrumentation. -->
+  <PropertyGroup Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'android' and '$(MauiTestInteractive)' == 'true'">
+    <AndroidUseInstrumentation>false</AndroidUseInstrumentation>
+    <DefineConstants>$(DefineConstants);MAUI_TEST_INTERACTIVE</DefineConstants>
+  </PropertyGroup>
+
   <ItemGroup>
     <CompilerVisibleProperty Include="RootNamespace" />
     <CompilerVisibleProperty Include="ApplicationId" />
@@ -19,6 +25,7 @@
     <AssemblyMetadata Include="MauiTestFilter" Value="$(MauiTestFilter)" />
     <AssemblyMetadata Include="MauiTestClasses" Value="$(MauiTestClasses)" />
     <AssemblyMetadata Include="MauiTestMethods" Value="$(MauiTestMethods)" />
+    <AssemblyMetadata Include="MauiTestInteractive" Value="$(MauiTestInteractive)" />
     <AssemblyMetadata Include="MauiTestResultsDirectory" Value="$(MauiTestResultsDirectory)" />
     <AssemblyMetadata Include="MauiTestPackaged" Value="$(MauiTestPackaged)" />
     <AssemblyMetadata Include="MauiTestPackageIdentityName" Value="$(MauiTestPackageIdentityName)" />

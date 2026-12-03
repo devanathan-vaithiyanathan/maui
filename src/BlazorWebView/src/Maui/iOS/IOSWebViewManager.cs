@@ -256,7 +256,10 @@ namespace Microsoft.AspNetCore.Components.WebView.Maui
 				public unsafe ActionStringTrampolineBlock(BlockLiteral* block)
 					: base(block)
 				{
-					invoker = block->GetDelegateForBlock<Invoker>();
+					unsafe
+					{
+						invoker = block->GetDelegateForBlock<Invoker>();
+					}
 				}
 
 				/// <safety>
@@ -273,7 +276,10 @@ namespace Microsoft.AspNetCore.Components.WebView.Maui
 					}
 
 					var del = GetExistingManagedDelegate(block) as Action<string?>;
-					return del ?? new ActionStringTrampolineBlock((BlockLiteral*)block).Invoke;
+					unsafe
+					{
+						return del ?? new ActionStringTrampolineBlock((BlockLiteral*)block).Invoke;
+					}
 				}
 
 				void Invoke(string? obj)

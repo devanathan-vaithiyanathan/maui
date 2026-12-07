@@ -856,6 +856,76 @@ public partial class OperatorAliasPage : ContentPage
 		Assert.Contains(" >= ", output, StringComparison.Ordinal);
 	}
 
+	[Theory]
+	[InlineData("{Name is null or ''}", "Name is null or \"\"")]
+	[InlineData("{Count is > 0 and < 10}", "Count is > 0 and < 10")]
+	[InlineData("{Count is GT 0 and LT 10}", "Count is > 0 and < 10")]
+	[InlineData("{Name is not (null or '')}", "Name is not (null or \"\")")]
+	[InlineData("{Count switch { 0 or 1 => 'none', > 1 and < 10 => 'few', _ => 'many' }}",
+		"Count switch { 0 or 1 => \"none\", > 1 and < 10 => \"few\", _ => \"many\" }")]
+	[InlineData("{(Count is > 0 and < 10) and IsReady}", "(Count is > 0 and < 10) && IsReady")]
+	[InlineData("{IsReady and (Count is > 0 and < 10)}", "IsReady && (Count is > 0 and < 10)")]
+	[InlineData("{IsReady or (Name is null or '')}", "IsReady || (Name is null or \"\")")]
+	[InlineData("{Name is null or '' AND IsReady}", "Name is null or \"\" && IsReady")]
+	[InlineData("{Name == 'it\\'s or not' and Count is > 0 and < 10}",
+		"Name == \"it's or not\" && Count is > 0 and < 10")]
+	[InlineData("{A and B Or C AND D}", "A && B || C && D")]
+	public void PatternCombinatorsAndOperatorAliases_AreDistinguished(string input, string expected)
+	{
+		Assert.True(CSharpExpressionHelpers.IsImplicitExpression(input));
+		Assert.Equal(expected, CSharpExpressionHelpers.GetExpressionCode(input));
+	}
+
+	[Fact]
+	public void PatternCombinators_GeneratedExpressionsCompile()
+	{
+		var xaml =
+"""
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:local="clr-namespace:TestApp"
+             x:Class="TestApp.PatternPage"
+             x:DataType="local:PatternViewModel">
+    <VerticalStackLayout>
+        <Label IsVisible="{Name is null or ''}" />
+        <Label IsVisible="{Count is &gt; 0 and &lt; 10}" />
+        <Label IsVisible="{IsReady and (Count is &gt; 0 and &lt; 10)}" />
+        <Label Text="{Count switch { 0 or 1 => 'none', &gt; 1 and &lt; 10 => 'few', _ => 'many' }}" />
+    </VerticalStackLayout>
+</ContentPage>
+""";
+
+		var codeBehind =
+"""
+using Microsoft.Maui.Controls;
+using Microsoft.Maui.Controls.Xaml;
+
+namespace TestApp;
+
+public class PatternViewModel
+{
+	public string Name { get; set; }
+	public int Count { get; set; }
+	public bool IsReady { get; set; }
+}
+
+[XamlProcessing(XamlInflator.SourceGen)]
+public partial class PatternPage : ContentPage
+{
+	public PatternPage() => InitializeComponent();
+}
+""";
+
+		var (result, output) = RunGenerator(xaml, codeBehind);
+
+		Assert.DoesNotContain(result.Diagnostics, d => d.Severity == DiagnosticSeverity.Error);
+		Assert.Contains(" is null or \"\"", output, StringComparison.Ordinal);
+		Assert.Contains(" is > 0 and < 10", output, StringComparison.Ordinal);
+		Assert.Contains(" switch ", output, StringComparison.Ordinal);
+		Assert.Contains(" && ", output, StringComparison.Ordinal);
+	}
+
 	[Fact]
 	public void XmlnsPrefix_TypeReference_UsesFullyQualifiedDisplayString()
 	{

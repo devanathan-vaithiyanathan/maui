@@ -165,6 +165,8 @@ To avoid XML escaping, you can use word-based operator aliases:
 ```
 
 Aliases are case-insensitive (`AND`, `and`, `And` all work) and require surrounding spaces.
+The lowercase C# pattern combinators `and` and `or` retain their meaning inside
+patterns, such as `{Count is &gt; 0 and &lt; 10}` and `{Name is null or ''}`.
 
 ### XML Escaping
 

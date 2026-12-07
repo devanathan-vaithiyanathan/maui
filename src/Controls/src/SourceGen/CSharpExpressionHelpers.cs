@@ -423,17 +423,62 @@ static class CSharpExpressionHelpers
 		// Replace word-based aliases with C# operators (case-insensitive, with spaces)
 		var result = code;
 
-		// Logical operators
-		result = ReplaceWordOperator(result, " AND ", " && ");
-		result = ReplaceWordOperator(result, " OR ", " || ");
-
 		// Comparison operators (must do multi-char first to avoid partial replacements)
 		result = ReplaceWordOperator(result, " LTE ", " <= ");
 		result = ReplaceWordOperator(result, " GTE ", " >= ");
 		result = ReplaceWordOperator(result, " LT ", " < ");
 		result = ReplaceWordOperator(result, " GT ", " > ");
 
-		return result;
+		return ReplaceLogicalOperatorAliases(result);
+	}
+
+	static string ReplaceLogicalOperatorAliases(string code)
+	{
+		int i = 0;
+		while (i < code.Length)
+		{
+			if (code[i] == '\'' || code[i] == '"')
+			{
+				i = SkipQuotedLiteral(code, i);
+				continue;
+			}
+
+			string? word = null;
+			string replacement = string.Empty;
+			if (i + 5 <= code.Length && string.Compare(code, i, " AND ", 0, 5, StringComparison.OrdinalIgnoreCase) == 0)
+			{
+				word = " AND ";
+				replacement = " && ";
+			}
+			else if (i + 4 <= code.Length && string.Compare(code, i, " OR ", 0, 4, StringComparison.OrdinalIgnoreCase) == 0)
+			{
+				word = " OR ";
+				replacement = " || ";
+			}
+
+			if (word is null)
+			{
+				i++;
+				continue;
+			}
+
+			// Earlier aliases can prevent Roslyn from parsing later patterns, so reparse
+			// after each replacement while walking from left to right.
+			bool isPatternOperator = ParseExpressionSyntaxRoot(code)
+				.DescendantNodes()
+				.OfType<BinaryPatternSyntax>()
+				.Any(pattern => pattern.OperatorToken.SpanStart == i + 1);
+			if (isPatternOperator)
+			{
+				i += word.Length - 1;
+				continue;
+			}
+
+			code = code.Substring(0, i) + replacement + code.Substring(i + word.Length);
+			i += replacement.Length - 1;
+		}
+
+		return code;
 	}
 
 	/// <summary>

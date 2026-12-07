@@ -23,6 +23,10 @@
     <DefineConstants>$(DefineConstants);CI</DefineConstants>
   </PropertyGroup>
 
+  <PropertyGroup Condition="'$(Configuration)' == 'Debug' and $([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'windows'">
+    <MauiTestInteractive>true</MauiTestInteractive>
+  </PropertyGroup>
+
   <PropertyGroup>
     <ApplicationTitle>Core Tests</ApplicationTitle>
     <ApplicationId>com.microsoft.maui.core.devicetests</ApplicationId>

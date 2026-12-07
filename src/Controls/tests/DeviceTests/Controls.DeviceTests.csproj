@@ -26,10 +26,14 @@
     <MauiAndroidSystemBarsUseMauiChrome Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'android' and '$(MauiAndroidSystemBarsUseMauiChrome)' == ''">true</MauiAndroidSystemBarsUseMauiChrome>
   </PropertyGroup>
 
+  <PropertyGroup Condition="'$(Configuration)' == 'Debug' and $([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'windows'">
+    <MauiTestInteractive>true</MauiTestInteractive>
+  </PropertyGroup>
+
   <ItemGroup>
     <MauiFont Include="..\..\..\Core\tests\DeviceTests\Resources\Fonts\dokdo_regular.ttf" Link="Resources\Fonts\dokdo_regular.ttf" Condition="$(TargetFramework.Contains('-windows'))" />
     <MauiImage Include="Resources\Images\*" />
-    <MauiImage Include="Resources\Images\white.png" Link="Resources\Images\white_tab.png"  BaseSize="23,23" />
+    <MauiImage Include="Resources\Images\white.png" Link="Resources\Images\white_tab.png" BaseSize="23,23" />
     <MauiImage Remove="Resources\Images\red-embedded.png" />
     <None Remove="Resources\Images\red-embedded.png" />
     <EmbeddedResource Include="Resources\Images\red-embedded.png" LogicalName="red-embedded.png" />

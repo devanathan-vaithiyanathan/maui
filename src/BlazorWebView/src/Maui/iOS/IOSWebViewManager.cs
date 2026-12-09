@@ -275,14 +275,10 @@ namespace Microsoft.AspNetCore.Components.WebView.Maui
 						return null;
 					}
 
-					if (GetExistingManagedDelegate(block) is Action<string?> del)
-					{
-						return del;
-					}
-
+					var del = GetExistingManagedDelegate(block) as Action<string?>;
 					unsafe
 					{
-						return new ActionStringTrampolineBlock((BlockLiteral*)block).Invoke;
+						return del ?? new ActionStringTrampolineBlock((BlockLiteral*)block).Invoke;
 					}
 				}
 

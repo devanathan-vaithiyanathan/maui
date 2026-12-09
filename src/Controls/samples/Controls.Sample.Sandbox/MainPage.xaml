@@ -1,3 +1,74 @@
-﻿<ContentPage x:Class="Maui.Controls.Sample.MainPage"
-             xmlns:local="clr-namespace:Maui.Controls.Sample">
+﻿<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:local="clr-namespace:Maui.Controls.Sample"
+             x:Class="Maui.Controls.Sample.MainPage"
+             x:DataType="local:MainPage"
+             Title="Slider StepSize">
+    <Grid>
+        <ScrollView>
+            <VerticalStackLayout Padding="16" Spacing="8">
+                <Label Text="Drag the thumbs and watch the values update before release. Where supported, use keyboard arrows or a screen reader's adjust actions to move one stop at a time." />
+
+                <Label FontAttributes="Bold" Text="Basic snapping: 0 to 10, step 2" />
+                <Label Text="The initial request of 3 should snap up to 4." />
+                <Slider x:Name="BasicSlider" AutomationId="BasicSlider"
+                        Minimum="0" Maximum="10" StepSize="2" Value="3" />
+                <Label BindingContext="{x:Reference BasicSlider}" x:DataType="Slider"
+                       Text="{Binding Value, StringFormat='Effective value: {0:R}'}" />
+
+                <Label Margin="0,12,0,0" FontAttributes="Bold" Text="Off-grid maximum: 0 to 10, step 3" />
+                <Label Text="Stops: 0, 3, 6, 9, 10. Requesting 9.49 selects 9; requesting 9.5 selects 10. Decrementing from 10 should select 9." />
+                <Slider x:Name="OffGridSlider" AutomationId="OffGridSlider"
+                        Minimum="0" Maximum="10" StepSize="3" Value="9" />
+                <Label AutomationId="OffGridValue" BindingContext="{x:Reference OffGridSlider}" x:DataType="Slider"
+                       Text="{Binding Value, StringFormat='Effective value: {0:R}'}" />
+                <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
+                    <Button AutomationId="RequestBelowMidpoint" Text="Request 9.49" Clicked="OnRequestBelowMidpoint" />
+                    <Button Grid.Column="1" AutomationId="RequestMidpoint" Text="Request 9.5" Clicked="OnRequestMidpoint" />
+                </Grid>
+                <Label x:Name="OffGridValueEvents" AutomationId="OffGridValueEvents" Text="No ValueChanged events yet." />
+                <Label x:Name="OffGridDragEvents" AutomationId="OffGridDragEvents" Text="No drag events yet." />
+
+                <Label Margin="0,12,0,0" FontAttributes="Bold" Text="Two-way binding: -2 to 1, step 0.5" />
+                <Label Text="The source requests -1.75; the slider should show -1.5. Drag to a different stop and check that the source receives the snapped value." />
+                <Slider x:Name="OffsetSlider" AutomationId="OffsetSlider"
+                        Minimum="-2" Maximum="1" StepSize="0.5"
+                        Value="{Binding TemperatureOffset, Mode=TwoWay}" />
+                <Label BindingContext="{x:Reference OffsetSlider}" x:DataType="Slider"
+                       Text="{Binding Value, StringFormat='Effective value: {0:R}'}" />
+                <Label Text="{Binding TemperatureOffset, StringFormat='Binding source: {0:R}'}" />
+                <Button AutomationId="RequestOffsetMidpoint" Text="Request -1.75 again" Clicked="OnRequestOffsetMidpoint" />
+
+                <Label Margin="0,12,0,0" FontAttributes="Bold" Text="Step larger than the range: 2 to 5, step 10" />
+                <Label Text="Requesting 3 should select 2. Only 2 and 5 should be selectable." />
+                <Slider x:Name="EndpointSlider" AutomationId="EndpointSlider"
+                        Maximum="5" Minimum="2" StepSize="10" Value="3" />
+                <Label BindingContext="{x:Reference EndpointSlider}" x:DataType="Slider"
+                       Text="{Binding Value, StringFormat='Effective value: {0:R}'}" />
+
+                <Label Margin="0,12,0,0" FontAttributes="Bold" Text="Large offset: 1000000000 to 1000000010, step 0.25" />
+                <Label Text="One increment from the minimum should select 1000000000.25. Dragging may skip stops on a short track." />
+                <Slider x:Name="PrecisionSlider" AutomationId="PrecisionSlider"
+                        Maximum="1000000010" Minimum="1000000000" StepSize="0.25" Value="1000000000" />
+                <Label BindingContext="{x:Reference PrecisionSlider}" x:DataType="Slider"
+                       Text="{Binding Value, StringFormat='Effective value: {0:R}'}" />
+
+                <Label Margin="0,12,0,0" FontAttributes="Bold" Text="Runtime changes: 0 to 10, initially continuous" />
+                <Label Text="With minimum 0, request 4, enable step 3, then clear it: expect 4, 3, then 4. Repeat and drag to 6 before clearing: expect 6 to stay selected." />
+                <Label Text="With 4 requested and step 3 enabled, change the minimum from 0 to 2. The new stops start at 2 and the effective value should become 5." />
+                <Slider x:Name="RuntimeSlider" AutomationId="RuntimeSlider"
+                        Minimum="0" Maximum="10" Value="4" />
+                <VerticalStackLayout BindingContext="{x:Reference RuntimeSlider}" x:DataType="Slider">
+                    <Label Text="{Binding Minimum, StringFormat='Minimum: {0:R}'}" />
+                    <Label AutomationId="RuntimeValue" Text="{Binding Value, StringFormat='Effective value: {0:R}'}" />
+                </VerticalStackLayout>
+                <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
+                    <Button AutomationId="RequestFour" Text="Request 4" Clicked="OnRequestFour" />
+                    <Button x:Name="ToggleStepButton" Grid.Column="1" AutomationId="ToggleStep"
+                            Text="Enable step 3" Clicked="OnToggleStep" />
+                </Grid>
+                <Button AutomationId="ToggleMinimum" Text="Toggle minimum (0 / 2)" Clicked="OnToggleMinimum" />
+            </VerticalStackLayout>
+        </ScrollView>
+    </Grid>
 </ContentPage>

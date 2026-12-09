@@ -14,7 +14,9 @@
        Windows TFMs are excluded until the CsWinRT AOT source generator bundled with Microsoft.Windows.SDK.NET.Ref
        emits code compatible with the updated rules (CS9360/CS9362/CS9363); code compiled for Windows must build
        under both rule sets so this can be removed once a compatible projection ships. -->
-  <PropertyGroup Condition="'$(TargetFramework)' != '' and '$([MSBuild]::GetTargetPlatformIdentifier($(TargetFramework)))' == 'windows'">
+  <!-- Local .NET 11 SDK: the net11 Android/Apple bindings are not compatible with the updated rules (CS9360-CS9365).
+       Essentials and BlazorWebView.Maui stay on the updated rules because they use 'safe'/'unsafe (...)' syntax. -->
+  <PropertyGroup Condition="'$(TargetFramework)' != '' and ('$([MSBuild]::GetTargetPlatformIdentifier($(TargetFramework)))' == 'windows' or ('$(MSBuildProjectName)' != 'Essentials' and '$(MSBuildProjectName)' != 'Microsoft.AspNetCore.Components.WebView.Maui' and ('$([MSBuild]::GetTargetPlatformIdentifier($(TargetFramework)))' == 'android' or '$([MSBuild]::GetTargetPlatformIdentifier($(TargetFramework)))' == 'ios' or '$([MSBuild]::GetTargetPlatformIdentifier($(TargetFramework)))' == 'maccatalyst')))">
     <MemorySafetyRulesVersion Condition="'$(MemorySafetyRulesVersion)' != '' and $(MemorySafetyRulesVersion) &gt;= 2"></MemorySafetyRulesVersion>
   </PropertyGroup>
 

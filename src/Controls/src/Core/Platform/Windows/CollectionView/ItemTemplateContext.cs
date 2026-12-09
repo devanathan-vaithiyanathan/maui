@@ -16,6 +16,8 @@ namespace Microsoft.Maui.Controls.Platform
 		public Thickness ItemSpacing { get; }
 		internal bool IsHeaderOrFooter { get; }
 
+		internal bool RefreshOnReuse { get; init; }
+
 		internal ItemTemplateContext(DataTemplate formsDataTemplate, object item, BindableObject container,
 			double? height = null, double? width = null, Thickness? itemSpacing = null, IMauiContext mauiContext = null,
 			bool isHeaderOrFooter = false)

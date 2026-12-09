@@ -426,7 +426,7 @@ internal class ObservableItemTemplateCollection2 : ObservableCollection<ItemTemp
 				var itemIndex = args.OldStartingIndex + index;
 				var oldItem = this[itemIndex];
 				var newItem = new ItemTemplateContext2(_itemTemplate, item, _container, _itemHeight, _itemWidth, _itemSpacing,
-					false, false, _mauiContext);
+					false, false, _mauiContext) { RefreshOnReuse = true };
 				Items[itemIndex] = newItem;
 				var update = new NotifyCollectionChangedEventArgs(NotifyCollectionChangedAction.Replace, newItem, oldItem, itemIndex);
 				OnCollectionChanged(update);
@@ -446,7 +446,7 @@ internal class ObservableItemTemplateCollection2 : ObservableCollection<ItemTemp
 		foreach (var item in _itemsSource)
 		{
 			Items.Add(new ItemTemplateContext2(_itemTemplate, item, _container, _itemHeight, _itemWidth, _itemSpacing,
-				false, false, _mauiContext));
+				false, false, _mauiContext) { RefreshOnReuse = true });
 		}
 
 		var reset = new NotifyCollectionChangedEventArgs(NotifyCollectionChangedAction.Reset);

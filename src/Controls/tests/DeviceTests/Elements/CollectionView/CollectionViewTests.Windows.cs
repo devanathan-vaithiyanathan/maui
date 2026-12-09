@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Collections.Specialized;
+using System.Globalization;
 using System.Linq;
 using System.Threading.Tasks;
 using Microsoft.Maui.Controls;
@@ -252,6 +253,159 @@ namespace Microsoft.Maui.DeviceTests
 				await AssertEventually(() => FindLoadedLabel("Row")?.IsItemSelected == true);
 				AssertHeaderAndFooterNotSelected();
 			});
+		}
+
+		[Theory]
+		[InlineData(false, false)]
+		[InlineData(false, true)]
+		[InlineData(true, false)]
+		[InlineData(true, true)]
+		public async Task CollectionView2RefreshesSameItemWhenRecycledAfterSourceChange(bool nested, bool replace)
+		{
+			SetupBuilderCollectionView2();
+			await InvokeOnMainThreadAsync(() =>
+			{
+				var collectionView = new CollectionView();
+				CreateHandler<CollectionViewHandler2>(collectionView);
+				var item = new RefreshItem { Value = "Before" };
+				var items = new ResettableItems { item };
+				Label label = null;
+				View root = null;
+				var bindingContextChanges = 0;
+				var template = new Controls.DataTemplate(() =>
+				{
+					label = new Label();
+					label.SetBinding(Label.TextProperty, new Binding(".", converter: new RefreshItemConverter()));
+					root = nested ? new VerticalStackLayout { label } : label;
+					root.BindingContextChanged += (_, _) => bindingContextChanges++;
+					return root;
+				});
+				var source = new ObservableItemTemplateCollection2(items, template, collectionView);
+				var factory = new ItemFactory(collectionView);
+				var context = source[0];
+				var element = factory.GetElement(new ElementFactoryGetArgs { Data = context });
+				Assert.Equal("Before", label.Text);
+				Assert.Equal(1, bindingContextChanges);
+
+				factory.RecycleElement(new ElementFactoryRecycleArgs { Element = element });
+				element = factory.GetElement(new ElementFactoryGetArgs { Data = context });
+				Assert.Equal(1, bindingContextChanges);
+
+				item.Value = "After";
+				if (replace)
+					items[0] = item;
+				else
+					items.RaiseReset();
+
+				factory.RecycleElement(new ElementFactoryRecycleArgs { Element = element });
+				var recycled = factory.GetElement(new ElementFactoryGetArgs { Data = source[0] });
+				Assert.Same(element, recycled);
+				Assert.Same(item, root.BindingContext);
+				Assert.Equal("After", label.Text);
+				var changesAfterRefresh = bindingContextChanges;
+				factory.RecycleElement(new ElementFactoryRecycleArgs { Element = recycled });
+				factory.GetElement(new ElementFactoryGetArgs { Data = source[0] });
+				Assert.Equal(changesAfterRefresh, bindingContextChanges);
+				factory.CleanUp();
+				source.CleanUp();
+			});
+		}
+
+		[Theory]
+		[InlineData(false, 1)]
+		[InlineData(false, 3)]
+		[InlineData(true, 1)]
+		[InlineData(true, 3)]
+		public async Task CollectionViewRefreshesVisibleItemsAfterSourceChange(bool useLegacyHandler, int count)
+		{
+			if (useLegacyHandler)
+				SetupBuilder();
+			else
+				SetupBuilderCollectionView2();
+
+			var items = new ResettableItems();
+			for (var i = 0; i < count; i++)
+				items.Add(new RefreshItem { Value = $"Before {i}" });
+
+			var collectionView = new CollectionView
+			{
+				HeightRequest = 400,
+				WidthRequest = 400,
+				Header = "Header",
+				ItemsSource = items,
+				ItemTemplate = new Controls.DataTemplate(() =>
+				{
+					var label = new Label { HeightRequest = 40 };
+					label.SetBinding(Label.TextProperty, new Binding(".", converter: new RefreshItemConverter()));
+					return label;
+				})
+			};
+
+			async Task VerifyReset()
+			{
+				bool IsRendered(RefreshItem item) => collectionView.LogicalChildrenInternal.OfType<Label>()
+					.Any(label => ReferenceEquals(label.BindingContext, item) && label.Text == item.Value &&
+						label.Handler?.PlatformView is UI.Xaml.Controls.TextBlock { IsLoaded: true } nativeLabel &&
+						nativeLabel.Text == item.Value);
+
+				void AssertOrdinaryRealizationDoesNotRebind()
+				{
+					if (!useLegacyHandler)
+						return;
+
+					var firstLabel = collectionView.LogicalChildrenInternal.OfType<Label>()
+						.Single(label => label.IsLoaded && ReferenceEquals(label.BindingContext, items[0]));
+					var bindingContextChanges = 0;
+					firstLabel.BindingContextChanged += (_, _) => bindingContextChanges++;
+					var itemContent = firstLabel.ToPlatform().GetParentOfType<ItemContentControl>();
+					Assert.NotNull(itemContent);
+					itemContent.Realize();
+					Assert.Equal(0, bindingContextChanges);
+				}
+
+				await AssertEventually(() => items.All(IsRendered));
+				AssertOrdinaryRealizationDoesNotRebind();
+				for (var i = 0; i < items.Count; i++)
+				{
+					items[i].Value = $"After {i}";
+					items.RaiseReset();
+					await AssertEventually(() => items.All(IsRendered));
+				}
+
+				items[0].Value = "Same-item replacement";
+				items[0] = items[0];
+				await AssertEventually(() => items.All(IsRendered));
+				AssertOrdinaryRealizationDoesNotRebind();
+
+				items.Clear();
+				var replacement = new RefreshItem { Value = "After empty" };
+				items.Add(replacement);
+				await AssertEventually(() => IsRendered(replacement));
+			}
+
+			if (useLegacyHandler)
+				await CreateHandlerAndAddToWindow<CollectionViewHandler>(collectionView, _ => VerifyReset());
+			else
+				await CreateHandlerAndAddToWindow<CollectionViewHandler2>(collectionView, _ => VerifyReset());
+		}
+
+		sealed class RefreshItem
+		{
+			public string Value { get; set; }
+		}
+
+		sealed class ResettableItems : ObservableCollection<RefreshItem>
+		{
+			public void RaiseReset() => OnCollectionChanged(new NotifyCollectionChangedEventArgs(NotifyCollectionChangedAction.Reset));
+		}
+
+		sealed class RefreshItemConverter : IValueConverter
+		{
+			public object Convert(object value, Type targetType, object parameter, CultureInfo culture) =>
+				(value as RefreshItem)?.Value;
+
+			public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture) =>
+				throw new NotSupportedException();
 		}
 
 		[Theory]

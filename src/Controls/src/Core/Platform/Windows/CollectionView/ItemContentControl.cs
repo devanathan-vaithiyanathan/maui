@@ -16,12 +16,25 @@ namespace Microsoft.Maui.Controls.Platform
 		VisualElement _visualElement;
 		IViewHandler _handler;
 		DataTemplate _currentTemplate;
+		ItemTemplateContext _lastTemplateContext;
 		bool _isMeasureInvalidationPending;
 
 		public ItemContentControl()
 		{
 			DefaultStyleKey = typeof(ItemContentControl);
 			IsTabStop = false;
+			DataContextChanged += OnDataContextChanged;
+		}
+
+		void OnDataContextChanged(FrameworkElement sender, DataContextChangedEventArgs args)
+		{
+			// FormsDataContext is bound to Item, so its callback does not run when
+			// Reset or Replace supplies a new context around the same mutated item.
+			if (args.NewValue is ItemTemplateContext { RefreshOnReuse: true } context &&
+				context.Item is not null && ReferenceEquals(FormsDataContext, context.Item))
+			{
+				Realize();
+			}
 		}
 
 		internal bool IsHeaderOrFooter => DataContext is ItemTemplateContext { IsHeaderOrFooter: true };
@@ -212,12 +225,20 @@ namespace Microsoft.Maui.Controls.Platform
 			else
 			{
 				// We are reusing this ItemContentControl and we can reuse the Element
+				if (DataContext is ItemTemplateContext { RefreshOnReuse: true } context &&
+					ReferenceEquals(context.Item, dataContext) &&
+					!ReferenceEquals(_lastTemplateContext, context) &&
+					ReferenceEquals(_visualElement.BindingContext, dataContext))
+					_visualElement.BindingContext = null;
+
 				_visualElement.BindingContext = dataContext;
 
 				// Re-add to the logical tree after RemoveLogicalChild was called at the top of Realize(),
 				// so styles, resources, and VSM states continue to resolve correctly on recycled cells.
 				itemsView?.AddLogicalChild(_visualElement);
 			}
+
+			_lastTemplateContext = DataContext as ItemTemplateContext;
 
 			if (_handler.VirtualView is ICrossPlatformLayout)
 			{

@@ -119,9 +119,17 @@ internal partial class ItemFactory(ItemsView view) : IElementFactory
 				// For regular data items a null entry must stay null so the cell renders
 				// blank — matching CV1 behaviour and avoiding the parent viewmodel leaking
 				// into the cell when the source contains null elements.
-				view.BindingContext = (templateContext.IsHeader || templateContext.IsFooter)
+				var bindingContext = (templateContext.IsHeader || templateContext.IsFooter)
 					? (templateContext.Item ?? itemsView.BindingContext)
 					: templateContext.Item;
+				// Reset and Replace can reuse a view for the same mutated object. A normal
+				// same-item recycle must not raise BindingContextChanged during measurement.
+				if (templateContext.RefreshOnReuse && !ReferenceEquals(wrapper.LastTemplateContext, templateContext) &&
+					bindingContext is not null && ReferenceEquals(view.BindingContext, bindingContext))
+					view.BindingContext = null;
+
+				view.BindingContext = bindingContext;
+				wrapper.LastTemplateContext = templateContext;
 				wrapper.UpdateAccessibilityView();
 				itemsView.AddLogicalChild(view);
 
@@ -325,6 +333,7 @@ internal partial class ItemFactory(ItemsView view) : IElementFactory
 				if (wrapper is not null)
 				{
 					wrapper.DataContext = null;
+					wrapper.LastTemplateContext = null;
 				}
 			}
 		}
@@ -342,6 +351,8 @@ internal partial class ElementWrapper : ContentControl
 	/// <summary>The MAUI virtual view hosted by this wrapper.</summary>
 	public IView? VirtualView { get; private set; }
 	IMauiContext _context;
+
+	internal ItemTemplateContext2? LastTemplateContext { get; set; }
 
 	/// <summary>Whether this wrapper hosts a group header or footer (excluded from size caching).</summary>
 	public bool IsHeaderOrFooter { get; set; }

@@ -242,7 +242,10 @@ namespace Microsoft.Maui.Controls.Platform
 				{
 					var index = args.OldStartingIndex + n;
 					var oldItem = this[index];
-					var newItem = new ItemTemplateContext(_itemTemplate, args.NewItems[n], _container, _itemHeight, _itemWidth, _itemSpacing, _mauiContext);
+					var newItem = new ItemTemplateContext(_itemTemplate, args.NewItems[n], _container, _itemHeight, _itemWidth, _itemSpacing, _mauiContext)
+					{
+						RefreshOnReuse = true
+					};
 					Items[index] = newItem;
 					var update = new NotifyCollectionChangedEventArgs(NotifyCollectionChangedAction.Replace, newItem, oldItem, index);
 					OnCollectionChanged(update);
@@ -261,7 +264,10 @@ namespace Microsoft.Maui.Controls.Platform
 			Items.Clear();
 			for (int n = 0; n < _itemsSource.Count; n++)
 			{
-				Items.Add(new ItemTemplateContext(_itemTemplate, _itemsSource[n], _container, _itemHeight, _itemWidth, _itemSpacing, _mauiContext));
+				Items.Add(new ItemTemplateContext(_itemTemplate, _itemsSource[n], _container, _itemHeight, _itemWidth, _itemSpacing, _mauiContext)
+				{
+					RefreshOnReuse = true
+				});
 			}
 
 			var reset = new NotifyCollectionChangedEventArgs(NotifyCollectionChangedAction.Reset);

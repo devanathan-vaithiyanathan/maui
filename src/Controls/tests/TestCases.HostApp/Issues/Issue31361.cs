@@ -79,11 +79,9 @@ public class Issue31361 : ContentPage
 
 		carouselView.Scrolled += (s, e) =>
 		{
-			if (e.VerticalDelta != 0)
-			{
-				contentLabel.Text = "The content is scrollable";
-			}
-			else if (e.HorizontalDelta != 0)
+			var orientation = carouselView.ItemsLayout.Orientation;
+			if ((orientation == ItemsLayoutOrientation.Horizontal && e.VerticalDelta != 0) ||
+				(orientation == ItemsLayoutOrientation.Vertical && e.HorizontalDelta != 0))
 			{
 				contentLabel.Text = "The content is scrollable";
 			}

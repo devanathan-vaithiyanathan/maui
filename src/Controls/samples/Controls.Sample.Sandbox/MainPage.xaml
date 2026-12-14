@@ -1,3 +1,45 @@
-﻿<ContentPage x:Class="Maui.Controls.Sample.MainPage"
-             xmlns:local="clr-namespace:Maui.Controls.Sample">
+﻿<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:local="clr-namespace:Maui.Controls.Sample"
+             x:Class="Maui.Controls.Sample.MainPage"
+             x:DataType="local:MainPage"
+             Title="Group footer button repro">
+	<Grid Padding="16" RowDefinitions="Auto,Auto,Auto,*" RowSpacing="8">
+		<Label Text="On Windows, compare the button outside the list with a button in a group footer." />
+		<Button Grid.Row="1"
+		        AutomationId="OutsideButton"
+		        Command="{Binding ReportClickCommand}"
+		        CommandParameter="outside the list"
+		        Text="Run command outside the list" />
+		<Label Grid.Row="2"
+		       AutomationId="CommandStatus"
+		       Text="{Binding CommandStatus}" />
+
+		<CollectionView Grid.Row="3"
+		                IsGrouped="True"
+		                ItemsSource="{Binding Animals}">
+			<CollectionView.GroupHeaderTemplate>
+				<DataTemplate x:DataType="local:AnimalGroup">
+					<Label Padding="8" FontAttributes="Bold" Text="{Binding Name}" />
+				</DataTemplate>
+			</CollectionView.GroupHeaderTemplate>
+			<CollectionView.ItemTemplate>
+				<DataTemplate x:DataType="local:Animal">
+					<Label Padding="16,4" Text="{Binding Name}" />
+				</DataTemplate>
+			</CollectionView.ItemTemplate>
+			<CollectionView.GroupFooterTemplate>
+				<DataTemplate x:DataType="local:AnimalGroup">
+					<HorizontalStackLayout Padding="8" Spacing="8">
+						<Label Text="{Binding Count, StringFormat='Total animals: {0}'}"
+						       VerticalTextAlignment="Center" />
+						<Button AutomationId="{Binding Name, StringFormat='FooterButton_{0}'}"
+						        Command="{Binding ReportClickCommand}"
+						        CommandParameter="{Binding Name, StringFormat='{0} group footer'}"
+						        Text="Run footer command" />
+					</HorizontalStackLayout>
+				</DataTemplate>
+			</CollectionView.GroupFooterTemplate>
+		</CollectionView>
+	</Grid>
 </ContentPage>

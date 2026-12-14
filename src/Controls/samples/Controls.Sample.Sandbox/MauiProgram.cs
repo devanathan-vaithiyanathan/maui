@@ -1,6 +1,6 @@
-﻿using Microsoft.Maui.Handlers;
-#if ANDROID
+﻿#if ANDROID
 using Maui.Controls.Sample.Platform;
+using Microsoft.AspNetCore.Components.WebView.Maui;
 #endif
 
 namespace Maui.Controls.Sample;
@@ -27,20 +27,12 @@ public static class MauiProgram
 				fonts.AddFont("SegoeUI-Bold.ttf", "Segoe UI Bold");
 				fonts.AddFont("SegoeUI-Italic.ttf", "Segoe UI Italic");
 				fonts.AddFont("SegoeUI-Bold-Italic.ttf", "Segoe UI Bold Italic");
-			})
-			.ConfigureMauiHandlers(_ =>
-			{
-#if ANDROID
-				// Registration from https://github.com/dotnet/maui/issues/29835
-				WebViewHandler.Mapper.ModifyMapping("WebViewClient", (handler, view, previous) =>
-				{
-					if (handler is WebViewHandler mauiHandler)
-						handler.PlatformView.SetWebViewClient(new CustomAndroidWebViewClient(mauiHandler));
-				});
-#endif
 			});
 
-		builder.Services.AddMauiBlazorWebView();
+		var blazor = builder.Services.AddMauiBlazorWebView();
+#if ANDROID
+		blazor.UsePlatformHandler<CustomBlazorWebViewHandler>();
+#endif
 #if DEBUG
 		builder.Services.AddBlazorWebViewDeveloperTools();
 #endif

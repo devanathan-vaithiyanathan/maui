@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Text.Json;
 using System.Threading.Tasks;
 using Android.Content;
+using Android.Webkit;
 using Microsoft.AspNetCore.Components.WebView.Maui;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Maui.MauiBlazorWebView.DeviceTests.Components;
@@ -14,6 +15,70 @@ public partial class BlazorWebViewTests
 {
 	static readonly TimeSpan ActivityLaunchTimeout = TimeSpan.FromSeconds(10);
 	static readonly TimeSpan ActivityNotLaunchedTimeout = TimeSpan.FromSeconds(2);
+
+	[Fact]
+	public async Task CustomWebViewClientHandlesNavigationAfterBlazorStarts()
+	{
+		EnsureHandlerCreated(additionalCreationActions: appBuilder =>
+		{
+			appBuilder.Services.AddMauiBlazorWebView();
+		});
+
+		await InvokeOnMainThreadAsync(async () =>
+		{
+			var bwv = new BlazorWebViewWithCustomFiles
+			{
+				HostPage = "wwwroot/index.html",
+				CustomFiles = new Dictionary<string, string>
+				{
+					{ "index.html", TestStaticFilesContents.DefaultMauiIndexHtmlContent },
+				},
+			};
+			bwv.RootComponents.Add(new RootComponent { ComponentType = typeof(NoOpComponent), Selector = "#app" });
+
+			var handler = CreateHandler<CustomNavigationHandler>(bwv);
+			try
+			{
+				var platformWebView = handler.PlatformView;
+				await WebViewHelpers.WaitForWebViewReady(platformWebView);
+				await WebViewHelpers.WaitForControlDiv(platformWebView, controlValueToWaitFor: "Static");
+				var originalUrl = platformWebView.Url;
+
+				await WebViewHelpers.ExecuteScriptAsync(platformWebView,
+					$"window.location.href = {JsonSerializer.Serialize(CustomNavigationHandler.TestUrl)};");
+
+				await handler.NavigationHandled.Task.WaitAsync(ActivityLaunchTimeout);
+				Assert.Equal(originalUrl, platformWebView.Url);
+			}
+			finally
+			{
+				((IElementHandler)handler).DisconnectHandler();
+			}
+		});
+	}
+
+	class CustomNavigationHandler : BlazorWebViewHandler
+	{
+		public const string TestUrl = "maui-custom://test/";
+
+		public TaskCompletionSource NavigationHandled { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+		protected override WebKitWebViewClient CreateWebViewClient() => new CustomNavigationClient(this);
+
+		class CustomNavigationClient(CustomNavigationHandler handler) : WebKitWebViewClient(handler)
+		{
+			public override bool ShouldOverrideUrlLoading(global::Android.Webkit.WebView? view, IWebResourceRequest? request)
+			{
+				if (request?.Url?.ToString() == TestUrl)
+				{
+					handler.NavigationHandled.TrySetResult();
+					return true;
+				}
+
+				return base.ShouldOverrideUrlLoading(view, request);
+			}
+		}
+	}
 
 	[Theory]
 	[InlineData("https://example.com/path")]

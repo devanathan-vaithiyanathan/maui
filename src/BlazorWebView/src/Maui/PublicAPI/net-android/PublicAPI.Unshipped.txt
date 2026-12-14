@@ -1,3 +1,12 @@
 #nullable enable
 Microsoft.AspNetCore.Components.WebView.Maui.BlazorWebView.ProcessTerminated -> System.EventHandler<Microsoft.Maui.Controls.WebViewProcessTerminatedEventArgs!>?
 Microsoft.AspNetCore.Components.WebView.Maui.IBlazorWebView.ProcessTerminated(Microsoft.Maui.WebProcessTerminatedEventArgs! args) -> void
+Microsoft.AspNetCore.Components.WebView.Maui.WebKitWebViewClient
+Microsoft.AspNetCore.Components.WebView.Maui.WebKitWebViewClient.WebKitWebViewClient(Microsoft.AspNetCore.Components.WebView.Maui.BlazorWebViewHandler! webViewHandler) -> void
+Microsoft.AspNetCore.Components.WebView.Maui.WebKitWebViewClient.WebKitWebViewClient(nint javaReference, Android.Runtime.JniHandleOwnership transfer) -> void
+override Microsoft.AspNetCore.Components.WebView.Maui.WebKitWebViewClient.Dispose(bool disposing) -> void
+override Microsoft.AspNetCore.Components.WebView.Maui.WebKitWebViewClient.DoUpdateVisitedHistory(Android.Webkit.WebView? view, string? url, bool isReload) -> void
+override Microsoft.AspNetCore.Components.WebView.Maui.WebKitWebViewClient.OnPageFinished(Android.Webkit.WebView? view, string? url) -> void
+override Microsoft.AspNetCore.Components.WebView.Maui.WebKitWebViewClient.ShouldInterceptRequest(Android.Webkit.WebView? view, Android.Webkit.IWebResourceRequest? request) -> Android.Webkit.WebResourceResponse?
+override Microsoft.AspNetCore.Components.WebView.Maui.WebKitWebViewClient.ShouldOverrideUrlLoading(Android.Webkit.WebView? view, Android.Webkit.IWebResourceRequest? request) -> bool
+virtual Microsoft.AspNetCore.Components.WebView.Maui.BlazorWebViewHandler.CreateWebViewClient() -> Microsoft.AspNetCore.Components.WebView.Maui.WebKitWebViewClient!

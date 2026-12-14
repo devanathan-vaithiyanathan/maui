@@ -12,8 +12,15 @@ using AWebView = Android.Webkit.WebView;
 
 namespace Microsoft.AspNetCore.Components.WebView.Maui
 {
+	/// <summary>
+	/// The Android WebView client that serves Blazor content and handles navigation and startup.
+	/// </summary>
+	/// <remarks>
+	/// When overriding callbacks, call the base implementations to preserve Blazor's resource
+	/// handling, startup, and navigation behavior for requests you do not handle.
+	/// </remarks>
 	[SupportedOSPlatform("android23.0")]
-	internal class WebKitWebViewClient : WebViewClient
+	public class WebKitWebViewClient : WebViewClient
 	{
 		// Using an IP address means that WebView doesn't wait for any DNS resolution,
 		// making it substantially faster. Note that this isn't real HTTP traffic, since
@@ -99,12 +106,21 @@ namespace Microsoft.AspNetCore.Components.WebView.Maui
 		// HTTP cache. Keep explicitly cacheable static responses in a bounded per-WebView cache instead.
 		private readonly StaticContentResponseCache _staticContentResponseCache = new();
 
+		/// <summary>
+		/// Creates a client for the given Blazor WebView handler.
+		/// </summary>
+		/// <param name="webViewHandler">The handler that owns the client.</param>
 		public WebKitWebViewClient(BlazorWebViewHandler webViewHandler)
 		{
 			ArgumentNullException.ThrowIfNull(webViewHandler);
 			_webViewHandler = webViewHandler;
 		}
 
+		/// <summary>
+		/// Creates a managed wrapper for an existing Java client.
+		/// </summary>
+		/// <param name="javaReference">The Java Native Interface reference.</param>
+		/// <param name="transfer">The ownership of the reference.</param>
 		protected WebKitWebViewClient(IntPtr javaReference, JniHandleOwnership transfer) : base(javaReference, transfer)
 		{
 			// This constructor is called whenever the .NET proxy was disposed, and it was recreated by Java. It also
@@ -112,6 +128,7 @@ namespace Microsoft.AspNetCore.Components.WebView.Maui
 			// because of these facts, we have to check all methods below for null field references and properties.
 		}
 
+		/// <inheritdoc />
 		public override bool ShouldOverrideUrlLoading(AWebView? view, IWebResourceRequest? request)
 #pragma warning disable CA1416 // TODO: base.ShouldOverrideUrlLoading(,) is supported from Android 24.0
 			=> ShouldOverrideUrlLoadingCore(request) || base.ShouldOverrideUrlLoading(view, request);
@@ -172,6 +189,7 @@ namespace Microsoft.AspNetCore.Components.WebView.Maui
 			return intent;
 		}
 
+		/// <inheritdoc />
 		public override WebResourceResponse? ShouldInterceptRequest(AWebView? view, IWebResourceRequest? request)
 		{
 			if (request is null)
@@ -306,6 +324,7 @@ namespace Microsoft.AspNetCore.Components.WebView.Maui
 				new Dictionary<string, string>(response.Headers, StringComparer.OrdinalIgnoreCase),
 				new MemoryStream(response.Content, writable: false));
 
+		/// <inheritdoc />
 		public override void OnPageFinished(AWebView? view, string? url)
 		{
 			base.OnPageFinished(view, url);
@@ -320,6 +339,7 @@ namespace Microsoft.AspNetCore.Components.WebView.Maui
 			_webViewHandler?.UpdateBackNavigationState();
 		}
 
+		/// <inheritdoc />
 		public override void DoUpdateVisitedHistory(AWebView? view, string? url, bool isReload)
 		{
 			base.DoUpdateVisitedHistory(view, url, isReload);
@@ -346,6 +366,7 @@ namespace Microsoft.AspNetCore.Components.WebView.Maui
 			}));
 		}
 
+		/// <inheritdoc />
 		protected override void Dispose(bool disposing)
 		{
 			if (disposing)

@@ -2,7 +2,7 @@
              xmlns:local="clr-namespace:Maui.Controls.Sample"
              Title="Issue 29835">
     <Grid RowDefinitions="Auto,*">
-        <Label Text="Tap the links and check logcat for '[Issue29835] CustomAndroidWebViewClient.*'. Expected: overrides are called. Actual: they never are."
+        <Label Text="On Android, tap the links and check logcat for Issue29835. Try the TLS error link last; it loads inside the WebView."
                Margin="10" />
         <BlazorWebView x:Name="blazorWebView"
                        Grid.Row="1"

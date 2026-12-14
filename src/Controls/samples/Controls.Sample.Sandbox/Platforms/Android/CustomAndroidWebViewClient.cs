@@ -1,15 +1,17 @@
 using Android.Net.Http;
 using Android.Webkit;
-using Microsoft.Maui.Handlers;
-using Microsoft.Maui.Platform;
+using Microsoft.AspNetCore.Components.WebView.Maui;
 
 namespace Maui.Controls.Sample.Platform;
 
-// Custom client from https://github.com/dotnet/maui/issues/29835.
-// None of these overrides are invoked for a BlazorWebView.
-public class CustomAndroidWebViewClient : MauiWebViewClient
+public class CustomBlazorWebViewHandler : BlazorWebViewHandler
 {
-	public CustomAndroidWebViewClient(WebViewHandler handler) : base(handler)
+	protected override WebKitWebViewClient CreateWebViewClient() => new CustomAndroidWebViewClient(this);
+}
+
+class CustomAndroidWebViewClient : WebKitWebViewClient
+{
+	public CustomAndroidWebViewClient(BlazorWebViewHandler handler) : base(handler)
 	{
 		Log("Constructed");
 	}
@@ -25,11 +27,8 @@ public class CustomAndroidWebViewClient : MauiWebViewClient
 		var url = request?.Url?.ToString() ?? string.Empty;
 		Log($"ShouldOverrideUrlLoading: {url}");
 
-		if (view is not null && url.StartsWith("baiduboxapp://", StringComparison.OrdinalIgnoreCase))
-		{
-			view.LoadUrl(url);
+		if (url.StartsWith("baiduboxapp://", StringComparison.OrdinalIgnoreCase))
 			return true;
-		}
 
 		return base.ShouldOverrideUrlLoading(view, request);
 	}
@@ -37,7 +36,7 @@ public class CustomAndroidWebViewClient : MauiWebViewClient
 	public override void OnReceivedSslError(global::Android.Webkit.WebView? view, SslErrorHandler? handler, SslError? error)
 	{
 		Log($"OnReceivedSslError: {error?.Url}");
-		handler?.Proceed();
+		base.OnReceivedSslError(view, handler, error);
 	}
 
 	static void Log(string message) =>

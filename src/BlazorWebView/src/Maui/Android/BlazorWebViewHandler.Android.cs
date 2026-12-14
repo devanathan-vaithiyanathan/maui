@@ -55,7 +55,7 @@ namespace Microsoft.AspNetCore.Components.WebView.Maui
 				blazorAndroidWebView.Settings.MinimumLogicalFontSize = 1;
 			}
 
-			_webViewClient = new WebKitWebViewClient(this);
+			_webViewClient = CreateWebViewClient();
 			blazorAndroidWebView.SetWebViewClient(_webViewClient);
 
 			_webChromeClient = new BlazorWebChromeClient(Context.GetActivity() ?? Microsoft.Maui.ApplicationModel.Platform.CurrentActivity);
@@ -65,6 +65,16 @@ namespace Microsoft.AspNetCore.Components.WebView.Maui
 
 			return blazorAndroidWebView;
 		}
+
+		/// <summary>
+		/// Creates the client installed on the Android WebView.
+		/// </summary>
+		/// <returns>A new client that the handler owns and disposes with the platform view.</returns>
+		/// <remarks>
+		/// Override this method to return a custom <see cref="WebKitWebViewClient"/> initialized
+		/// with this handler. This method runs before <see cref="ConnectHandler"/>.
+		/// </remarks>
+		protected virtual WebKitWebViewClient CreateWebViewClient() => new(this);
 
 		/// <summary>
 		/// Connects the handler to the Android <see cref="AWebView"/> and registers a

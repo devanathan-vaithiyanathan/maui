@@ -1,9 +1,15 @@
-﻿namespace Maui.Controls.Sample;
+﻿using Microsoft.Maui.Handlers;
+#if ANDROID
+using Maui.Controls.Sample.Platform;
+#endif
+
+namespace Maui.Controls.Sample;
 
 public static class MauiProgram
 {
-	public static MauiApp CreateMauiApp() =>
-		MauiApp
+	public static MauiApp CreateMauiApp()
+	{
+		var builder = MauiApp
 			.CreateBuilder()
 #if __ANDROID__ || __IOS__
 			.UseMauiMaps()
@@ -22,5 +28,23 @@ public static class MauiProgram
 				fonts.AddFont("SegoeUI-Italic.ttf", "Segoe UI Italic");
 				fonts.AddFont("SegoeUI-Bold-Italic.ttf", "Segoe UI Bold Italic");
 			})
-			.Build();
+			.ConfigureMauiHandlers(_ =>
+			{
+#if ANDROID
+				// Registration from https://github.com/dotnet/maui/issues/29835
+				WebViewHandler.Mapper.ModifyMapping("WebViewClient", (handler, view, previous) =>
+				{
+					if (handler is WebViewHandler mauiHandler)
+						handler.PlatformView.SetWebViewClient(new CustomAndroidWebViewClient(mauiHandler));
+				});
+#endif
+			});
+
+		builder.Services.AddMauiBlazorWebView();
+#if DEBUG
+		builder.Services.AddBlazorWebViewDeveloperTools();
+#endif
+
+		return builder.Build();
+	}
 }

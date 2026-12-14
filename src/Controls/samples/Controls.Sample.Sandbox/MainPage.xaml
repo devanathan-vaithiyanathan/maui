@@ -1,3 +1,15 @@
 ﻿<ContentPage x:Class="Maui.Controls.Sample.MainPage"
-             xmlns:local="clr-namespace:Maui.Controls.Sample">
+             xmlns:local="clr-namespace:Maui.Controls.Sample"
+             Title="Issue 29835">
+    <Grid RowDefinitions="Auto,*">
+        <Label Text="Tap the links and check logcat for '[Issue29835] CustomAndroidWebViewClient.*'. Expected: overrides are called. Actual: they never are."
+               Margin="10" />
+        <BlazorWebView x:Name="blazorWebView"
+                       Grid.Row="1"
+                       HostPage="wwwroot/index.html">
+            <BlazorWebView.RootComponents>
+                <RootComponent Selector="#app" ComponentType="{x:Type local:Main}" />
+            </BlazorWebView.RootComponents>
+        </BlazorWebView>
+    </Grid>
 </ContentPage>

@@ -1,4 +1,4 @@
-using System.Collections;
+﻿using System.Collections;
 using System.Collections.ObjectModel;
 using System.Windows.Input;
 
@@ -29,6 +29,11 @@ public partial class MainPage : ContentPage
 
 		InitializeComponent();
 		BindingContext = this;
+	}
+
+	private void CollectionView_SelectionChanged(object? sender, SelectionChangedEventArgs e)
+	{
+		DisplayAlertAsync("Selection Changed", $"Selected items: {e.CurrentSelection.Count}", "OK");
 	}
 }
 

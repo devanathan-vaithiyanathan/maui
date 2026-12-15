@@ -15,8 +15,8 @@
 		       AutomationId="CommandStatus"
 		       Text="{Binding CommandStatus}" />
 
-		<CollectionView Grid.Row="3"
-		                IsGrouped="True"
+		<CollectionView Grid.Row="3" SelectionChanged="CollectionView_SelectionChanged"
+		                IsGrouped="True" SelectionMode="Single"
 		                ItemsSource="{Binding Animals}">
 			<CollectionView.GroupHeaderTemplate>
 				<DataTemplate x:DataType="local:AnimalGroup">

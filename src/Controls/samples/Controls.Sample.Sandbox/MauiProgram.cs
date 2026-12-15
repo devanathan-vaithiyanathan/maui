@@ -9,6 +9,10 @@ public static class MauiProgram
 			.UseMauiMaps()
 #endif
 			.UseMauiApp<App>()
+#if WINDOWS
+			.ConfigureMauiHandlers(handlers =>
+				handlers.AddHandler<LegacyCollectionView, Microsoft.Maui.Controls.Handlers.Items.CollectionViewHandler>())
+#endif
 			.ConfigureFonts(fonts =>
 			{
 				fonts.AddFont("Dokdo-Regular.ttf", "Dokdo");

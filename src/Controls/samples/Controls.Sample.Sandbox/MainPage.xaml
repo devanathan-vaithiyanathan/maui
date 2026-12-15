@@ -1,3 +1,32 @@
-﻿<ContentPage x:Class="Maui.Controls.Sample.MainPage"
-             xmlns:local="clr-namespace:Maui.Controls.Sample">
+<ContentPage x:Class="Maui.Controls.Sample.MainPage"
+             xmlns:local="clr-namespace:Maui.Controls.Sample"
+             Title="Issue 27622 - CollectionView keyboard navigation">
+	<Grid RowDefinitions="Auto,Auto,*" ColumnDefinitions="*,*" Padding="12" RowSpacing="8" ColumnSpacing="12">
+		<VerticalStackLayout Grid.ColumnSpan="2" Spacing="4">
+			<Label Text="Tab into a list, use Up/Down arrows to move focus and Space/Enter to select. Arrow keys must be able to reach every item." />
+			<HorizontalStackLayout Spacing="8">
+				<Label Text="SelectionMode:" VerticalOptions="Center" />
+				<Button Text="None" AutomationId="ModeNone" Clicked="OnModeClicked" />
+				<Button Text="Single" AutomationId="ModeSingle" Clicked="OnModeClicked" />
+				<Button Text="Multiple" AutomationId="ModeMultiple" Clicked="OnModeClicked" />
+			</HorizontalStackLayout>
+			<Label x:Name="ModeLabel" AutomationId="ModeLabel" />
+		</VerticalStackLayout>
+
+		<VerticalStackLayout Grid.Row="1" Grid.Column="0">
+			<Label Text="Legacy handler (Items / ListView)" FontAttributes="Bold" />
+			<Label x:Name="LegacySelectionLabel" AutomationId="LegacySelectionLabel" Text="Selected: (none)" />
+		</VerticalStackLayout>
+		<local:LegacyCollectionView x:Name="LegacyCollection" AutomationId="LegacyCollection"
+		                            Grid.Row="2" Grid.Column="0"
+		                            SelectionChanged="OnSelectionChanged" />
+
+		<VerticalStackLayout Grid.Row="1" Grid.Column="1">
+			<Label Text="Default handler (Items2 / ItemsView)" FontAttributes="Bold" />
+			<Label x:Name="DefaultSelectionLabel" AutomationId="DefaultSelectionLabel" Text="Selected: (none)" />
+		</VerticalStackLayout>
+		<CollectionView x:Name="DefaultCollection" AutomationId="DefaultCollection"
+		                Grid.Row="2" Grid.Column="1"
+		                SelectionChanged="OnSelectionChanged" />
+	</Grid>
 </ContentPage>

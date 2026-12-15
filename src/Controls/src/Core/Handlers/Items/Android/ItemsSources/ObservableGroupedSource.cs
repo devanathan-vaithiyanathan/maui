@@ -1792,11 +1792,27 @@ namespace Microsoft.Maui.Controls.Handlers.Items
 
 		bool TryReconcileNativeGroupInsertion(int position, int change)
 		{
-			// A range at a shared boundary can publish the first group's tail and part of the next group.
-			if (change > 1 && TryReconcileSpanningNativeInsertion(position, change))
-				return true;
-
 			var (matchingGroup, lastMatchingGroup) = FindNativeInsertionGroups(position, change);
+			// A range at a shared boundary can publish the first group's tail and part of the next group,
+			// but the same notification may also fit entirely in one group.
+			if (change > 1 && FindSpanningNativeInsertion(position, change) is { } span)
+			{
+				if (matchingGroup >= 0)
+				{
+					_pendingNativeInsertion = (position, change, Math.Min(matchingGroup, span.FirstGroup),
+						Math.Max(lastMatchingGroup, span.LastGroup));
+					return true;
+				}
+
+				for (int n = span.FirstGroup; n < span.LastGroup; n++)
+				{
+					if (CanReconcileNativeCount(_groups[n]))
+						SetPublishedGroupCount(n, _groups[n].Count);
+				}
+				ChangePublishedGroupCount(span.LastGroup, span.LastCount);
+				return true;
+			}
+
 			if (matchingGroup < 0)
 				return false;
 
@@ -1844,11 +1860,11 @@ namespace Microsoft.Maui.Controls.Handlers.Items
 			return (matchingGroup, lastMatchingGroup);
 		}
 
-		bool TryReconcileSpanningNativeInsertion(int position, int count)
+		(int FirstGroup, int LastGroup, int LastCount)? FindSpanningNativeInsertion(int position, int count)
 		{
 			var header = HasHeader ? 1 : 0;
 			if (position < header)
-				return false;
+				return null;
 
 			// Like removal, insertion changes only counts at or after this cursor.
 			var (startGroup, relativeOffset) = _nativeRangeLookup =
@@ -1874,23 +1890,14 @@ namespace Microsoft.Maui.Controls.Handlers.Items
 				if (growth < 0 || inserted > growth
 					|| position < offset + (group.HasHeader ? 1 : 0)
 					|| position + inserted > newEnd - (group.HasFooter ? 1 : 0))
-					return false;
+					return null;
 
 				remaining -= inserted;
 				if (remaining == 0)
 				{
-					if (firstGroup < 0)
-						return false;
-
 					// Earlier groups must have published all their growth to reach the next group.
 					// The final group can still have more rows to publish in a subsequent callback.
-					for (int index = firstGroup; index < n; index++)
-					{
-						if (CanReconcileNativeCount(_groups[index]))
-							SetPublishedGroupCount(index, _groups[index].Count);
-					}
-					ChangePublishedGroupCount(n, inserted);
-					return true;
+					return firstGroup >= 0 ? (firstGroup, n, inserted) : null;
 				}
 
 				if (firstGroup < 0)
@@ -1899,7 +1906,7 @@ namespace Microsoft.Maui.Controls.Handlers.Items
 				offset = position = newEnd;
 			}
 
-			return false;
+			return null;
 		}
 
 		bool TryReconcileNativeGroupRemoval(int position, int count)

@@ -3414,6 +3414,48 @@ namespace Microsoft.Maui.DeviceTests
 			});
 		}
 
+		[Fact]
+		public async Task RemovingGroupAfterAmbiguousNativeRangeInsertionRefreshesPublishedCounts()
+		{
+			SetupBuilder();
+
+			await InvokeOnMainThreadAsync(() =>
+			{
+				var first = new List<string> { "a" };
+				var second = new List<string> { "b" };
+				var groups = new ObservableCollection<List<string>> { first, second };
+				var view = new CollectionView { IsGrouped = true, ItemsSource = groups };
+				using var recyclerView = new RecyclerView(MauiContext.Context);
+				using var adapter = new StableIdGroupedAdapter(view);
+				using var observer = new RemovalObserver();
+				recyclerView.SetAdapter(adapter);
+				adapter.RegisterAdapterDataObserver(observer);
+
+				try
+				{
+					first.Add("x");
+					second.InsertRange(0, ["y", "z"]);
+					adapter.NotifyItemRangeInserted(1, 2);
+					Assert.Equal(0, observer.ResetCount);
+
+					groups.Remove(first);
+
+					Assert.Equal(1, observer.ResetCount);
+					Assert.Empty(observer.Removals);
+					Assert.Equal(3, adapter.ItemCount);
+
+					groups.Remove(second);
+					Assert.Equal((0, 3), Assert.Single(observer.Removals));
+					Assert.Equal(0, adapter.ItemCount);
+				}
+				finally
+				{
+					adapter.UnregisterAdapterDataObserver(observer);
+					recyclerView.SetAdapter(null);
+				}
+			});
+		}
+
 		[Theory]
 		[InlineData(true, false)]
 		[InlineData(false, true)]
@@ -4225,6 +4267,43 @@ namespace Microsoft.Maui.DeviceTests
 					adapter.Dispose();
 					Assert.False(adapter.PeerReference.IsValid);
 				}
+			});
+		}
+
+		[Fact]
+		public async Task GroupedAdapterDisposesSynchronouslyAfterRemovingPreAttachedObserver()
+		{
+			SetupBuilder();
+
+			await InvokeOnMainThreadAsync(async () =>
+			{
+				var view = new CollectionView { IsGrouped = true, ItemsSource = new[] { new List<string> { "item" } } };
+				using var recyclerView = new RecyclerView(MauiContext.Context);
+				using var firstObserver = new ChangeObserver();
+				using var secondObserver = new ChangeObserver();
+				using var adapter = new StableIdGroupedAdapter(view);
+				adapter.RegisterAdapterDataObserver(firstObserver);
+				recyclerView.SetAdapter(adapter);
+				adapter.RegisterAdapterDataObserver(secondObserver);
+
+				await view.Dispatcher.DispatchAsync(() =>
+				{
+					try
+					{
+						adapter.NotifyItemChanged(0);
+						Assert.Equal((0, 1), Assert.Single(firstObserver.Changes));
+						Assert.Equal((0, 1), Assert.Single(secondObserver.Changes));
+					}
+					finally
+					{
+						adapter.UnregisterAdapterDataObserver(firstObserver);
+						recyclerView.SetAdapter(null);
+					}
+
+					// Leave the second observer registered so detachment alone cannot clear the pending state.
+					adapter.Dispose();
+					Assert.False(adapter.PeerReference.IsValid);
+				});
 			});
 		}
 

@@ -29,6 +29,11 @@ namespace Microsoft.Maui.Controls.Handlers.Items
 
 			if (newListViewBase != null)
 			{
+				// With the WinUI default (true), arrow keys in Single mode select instead of moving focus,
+				// which prevents keyboard users from traversing the items. Match the other platforms:
+				// arrow keys move focus, Space/Enter selects the focused item.
+				newListViewBase.SingleSelectionFollowsFocus = false;
+
 				newListViewBase.SetBinding(ListViewBase.SelectionModeProperty,
 						new Microsoft.UI.Xaml.Data.Binding
 						{
@@ -52,6 +57,7 @@ namespace Microsoft.Maui.Controls.Handlers.Items
 			{
 				oldListViewBase.SelectionChanged -= PlatformSelectionChanged;
 				oldListViewBase.ClearValue(ListViewBase.SelectionModeProperty);
+				oldListViewBase.ClearValue(ListViewBase.SingleSelectionFollowsFocusProperty);
 			}
 
 			if (ItemsView != null)

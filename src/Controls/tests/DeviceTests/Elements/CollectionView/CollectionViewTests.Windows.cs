@@ -254,6 +254,45 @@ namespace Microsoft.Maui.DeviceTests
 			});
 		}
 
+		[Fact(DisplayName = "Legacy CollectionView keyboard focus does not change single selection")]
+		public async Task LegacyKeyboardFocusDoesNotChangeSingleSelection()
+		{
+			SetupBuilder();
+
+			var data = new[] { "Item 1", "Item 2", "Item 3", "Item 4" };
+			var collectionView = new CollectionView
+			{
+				HeightRequest = 400,
+				WidthRequest = 400,
+				ItemTemplate = new Controls.DataTemplate(() =>
+				{
+					var label = new Label();
+					label.SetBinding(Label.TextProperty, ".");
+					return label;
+				}),
+				SelectionMode = SelectionMode.Single,
+				ItemsSource = data,
+			};
+
+			await CreateHandlerAndAddToWindow<CollectionViewHandler>(collectionView, async handler =>
+			{
+				var listView = handler.PlatformView;
+				UI.Xaml.Controls.ListViewItem container = null;
+				await AssertEventually(() =>
+					(container = listView.ContainerFromIndex(2) as UI.Xaml.Controls.ListViewItem) is { IsLoaded: true });
+
+				Assert.False(listView.SingleSelectionFollowsFocus);
+
+				container.Focus(FocusState.Keyboard);
+				await AssertEventually(() =>
+					ReferenceEquals(UI.Xaml.Input.FocusManager.GetFocusedElement(listView.XamlRoot), container));
+				await Task.Delay(100);
+
+				Assert.Null(collectionView.SelectedItem);
+				Assert.Null(listView.SelectedItem);
+			});
+		}
+
 		[Theory]
 		[InlineData(false)]
 		[InlineData(true)]

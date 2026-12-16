@@ -1,3 +1,20 @@
-﻿<ContentPage x:Class="Maui.Controls.Sample.MainPage"
-             xmlns:local="clr-namespace:Maui.Controls.Sample">
+﻿<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:generic="clr-namespace:System.Collections.Generic;assembly=System.Runtime"
+             xmlns:local="clr-namespace:Maui.Controls.Sample"
+             x:Class="Maui.Controls.Sample.MainPage"
+             x:DataType="local:MainPage"
+             Title="CollectionView KeyValuePair repro">
+    <Grid Padding="16" RowDefinitions="Auto,*" RowSpacing="12">
+        <Label Text="Expected rows: First Model and Second Model. On affected WinUI builds, the rows are blank." />
+        <CollectionView Grid.Row="1"
+                        AutomationId="KeyValuePairCollectionView"
+                        ItemsSource="{Binding Items}">
+            <CollectionView.ItemTemplate>
+                <DataTemplate x:DataType="generic:KeyValuePair(x:String,local:KeyValuePairItemModel)">
+                    <Label Margin="0,8" Text="{Binding Value.Name}" />
+                </DataTemplate>
+            </CollectionView.ItemTemplate>
+        </CollectionView>
+    </Grid>
 </ContentPage>

@@ -9,11 +9,6 @@ public static class MauiProgram
 			.UseMauiMaps()
 #endif
 			.UseMauiApp<App>()
-#if WINDOWS
-			// The WinUI KeyValuePair repro requires the legacy CollectionView handler.
-			.ConfigureMauiHandlers(handlers =>
-				handlers.AddHandler<CollectionView, Microsoft.Maui.Controls.Handlers.Items.CollectionViewHandler>())
-#endif
 			.ConfigureFonts(fonts =>
 			{
 				fonts.AddFont("Dokdo-Regular.ttf", "Dokdo");

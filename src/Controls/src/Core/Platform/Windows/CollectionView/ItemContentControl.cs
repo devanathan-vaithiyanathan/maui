@@ -17,12 +17,32 @@ namespace Microsoft.Maui.Controls.Platform
 		IViewHandler _handler;
 		DataTemplate _currentTemplate;
 		bool _isMeasureInvalidationPending;
+		object _templateContextItem;
 
 		public ItemContentControl()
 		{
 			DefaultStyleKey = typeof(ItemContentControl);
 			IsTabStop = false;
+			DataContextChanged += OnDataContextChanged;
 		}
+
+		// Read the item directly from the managed ItemTemplateContext instead of a WinUI {Binding Item}.
+		// WinUI must marshal a bound value to WinRT, which fails for items such as KeyValuePair<string, Model>
+		// whose type arguments have no WinRT projection (https://github.com/dotnet/maui/issues/19208).
+		void OnDataContextChanged(FrameworkElement sender, DataContextChangedEventArgs args)
+		{
+			var item = (args.NewValue as ItemTemplateContext)?.Item;
+
+			if (ReferenceEquals(item, _templateContextItem))
+			{
+				return;
+			}
+
+			_templateContextItem = item;
+			Realize();
+		}
+
+		internal object ItemDataContext => FormsDataContext ?? _templateContextItem;
 
 		public static readonly DependencyProperty MauiContextProperty = DependencyProperty.Register(
 			nameof(MauiContext), typeof(IMauiContext), typeof(ItemContentControl),
@@ -158,7 +178,7 @@ namespace Microsoft.Maui.Controls.Platform
 
 		internal void Realize()
 		{
-			var dataContext = FormsDataContext;
+			var dataContext = ItemDataContext;
 			var dataTemplate = FormsDataTemplate;
 			var container = FormsContainer;
 			var mauiContext = MauiContext;
@@ -230,9 +250,9 @@ namespace Microsoft.Maui.Controls.Platform
 			{
 				bool isSelected = false;
 				if (selectableItemsView.SelectionMode == SelectionMode.Single)
-					isSelected = object.Equals(selectableItemsView.SelectedItem, FormsDataContext);
+					isSelected = object.Equals(selectableItemsView.SelectedItem, dataContext);
 				else
-					isSelected = selectableItemsView.SelectedItems.Contains(FormsDataContext);
+					isSelected = selectableItemsView.SelectedItems.Contains(dataContext);
 
 				if (isSelected)
 					UpdateIsSelected(isSelected);

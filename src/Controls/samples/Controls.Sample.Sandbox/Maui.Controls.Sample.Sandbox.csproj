@@ -51,12 +51,13 @@
   </ItemGroup>
 
   <ItemGroup>
-    <MauiImage Include="Resources\Images\*" />
-    <MauiImage Update="Resources\Images\dotnet_bot.svg" Color="#FFFFFF" BaseSize="168,208" />
-    <MauiImage Include="Resources\AppIcons\appicon.svg" ForegroundFile="Resources\AppIcons\appicon_foreground.svg" IsAppIcon="true" />
-    <MauiSplashScreen Include="Resources\Splash\splash.svg" Color="#FFFFFF" BaseSize="168,208" />
-    <MauiFont Include="Resources\Fonts\*" />
-    <MauiAsset Include="Resources\Raw\**" LogicalName="%(RecursiveDir)%(Filename)%(Extension)" />
+    <PackageReference Include="Microsoft.Extensions.Logging.Debug" />
+    <MauiImage Include="TitleBarBgColor\Resources\Images\*" />
+    <MauiImage Update="TitleBarBgColor\Resources\Images\dotnet_bot.svg" BaseSize="168,208" />
+    <MauiImage Include="TitleBarBgColor\Resources\AppIcon\appicon.svg" ForegroundFile="TitleBarBgColor\Resources\AppIcon\appiconfg.svg" Color="#512BD4" IsAppIcon="true" />
+    <MauiSplashScreen Include="TitleBarBgColor\Resources\Splash\splash.svg" Color="#512BD4" BaseSize="128,128" />
+    <MauiFont Include="TitleBarBgColor\Resources\Fonts\*" />
+    <MauiAsset Include="TitleBarBgColor\Resources\Raw\**" LogicalName="%(RecursiveDir)%(Filename)%(Extension)" />
   </ItemGroup>
 
   <Import Project="$(MauiSrcDirectory)Maui.InTree.props" Condition=" '$(UseMaui)' != 'true' " />

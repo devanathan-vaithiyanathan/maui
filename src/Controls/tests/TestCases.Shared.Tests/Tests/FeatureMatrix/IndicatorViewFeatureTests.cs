@@ -327,7 +327,9 @@ public class IndicatorViewFeatureTests : _GalleryUITest
 		App.Tap(Apply);
 		VerifyScreenshot(tolerance: 0.5, retryTimeout: TimeSpan.FromSeconds(2));
 	}
- 
+#endif
+
+#if WINDOWS || TEST_FAILS_ON_WINDOWS
 	[Test, Order(11)]
 	[Category(UITestCategories.IndicatorView)]
 	public void VerifyIndicatorView_Shadow()
@@ -338,9 +340,20 @@ public class IndicatorViewFeatureTests : _GalleryUITest
 		App.Tap(ShadowTrueRadioButton);
 		App.WaitForElement(Apply);
 		App.Tap(Apply);
+#if WINDOWS
+		// There is no Windows screenshot baseline; verify the page is usable after applying the shadow.
+		App.WaitForElement(AddItemButton);
+		var countBefore = App.FindElement(CountLabel).GetText();
+		App.Tap(AddItemButton);
+		Assert.That(App.FindElement(CountLabel).GetText(), Is.Not.EqualTo(countBefore));
+		App.Tap(RemoveItemButton);
+#else
 		VerifyScreenshot(tolerance: 0.5, retryTimeout: TimeSpan.FromSeconds(2));
+#endif
 	}
+#endif
 
+#if TEST_FAILS_ON_WINDOWS // Issue Link: https://github.com/dotnet/maui/issues/38391
 	[Test, Order(23)]
 	[Category(UITestCategories.IndicatorView)]
 	public void VerifyIndicatorSizeWithShadow()

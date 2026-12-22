@@ -31,6 +31,7 @@ namespace Microsoft.Maui.Platform
 		Path? _borderPath;
 
 		FrameworkElement? _child;
+		FrameworkElement? _pendingShadowChild;
 
 		UIElementCollection? _cachedChildren;
 
@@ -56,6 +57,7 @@ namespace Microsoft.Maui.Platform
 			{
 				if (_child is not null)
 				{
+					CancelPendingShadowCreation();
 					_child.SizeChanged -= OnChildSizeChanged;
 					_child.UnregisterPropertyChangedCallback(VisibilityProperty, _visibilityDependencyPropertyCallbackToken);
 					CachedChildren.Remove(_child);
@@ -213,6 +215,8 @@ namespace Microsoft.Maui.Platform
 
 		void DisposeShadow()
 		{
+			CancelPendingShadowCreation();
+
 			if (_shadowCanvas is null || _shadowCanvasCachedChildren is null)
 			{
 				return;
@@ -240,22 +244,54 @@ namespace Microsoft.Maui.Platform
 			_shadowCanvas = null;
 		}
 
+		void CancelPendingShadowCreation()
+		{
+			if (_pendingShadowChild is { } child)
+			{
+				child.Loaded -= OnShadowChildLoaded;
+				_pendingShadowChild = null;
+			}
+		}
+
+		void OnShadowChildLoaded(object sender, RoutedEventArgs e)
+		{
+			if (!ReferenceEquals(sender, _pendingShadowChild))
+				return;
+
+			CancelPendingShadowCreation();
+			ShadowChanged();
+		}
+
 		async Task CreateShadowAsync()
 		{
-			if (Child == null || Shadow == null || Shadow.Paint == null)
+			if (Child is not { } child || Shadow?.Paint is null)
 			{
 				return;
 			}
 
-			var visual = ElementCompositionPreview.GetElementVisual(Child);
+			// A shadow can be assigned while navigation has detached the child from the XAML tree.
+			if (!child.IsLoaded || child.XamlRoot is null)
+			{
+				if (_pendingShadowChild is null)
+				{
+					_pendingShadowChild = child;
+					child.Loaded += OnShadowChildLoaded;
+				}
+
+				return;
+			}
+
+			CancelPendingShadowCreation();
+
+			var visual = ElementCompositionPreview.GetElementVisual(child);
 
 			if (Clip is not null && visual.Clip is null)
 			{
 				return;
 			}
 
-			double width = _shadowHostSize.Width;
-			double height = _shadowHostSize.Height;
+			double width = _shadowHostSize.Width > 0 ? _shadowHostSize.Width : child.ActualWidth;
+			double height = _shadowHostSize.Height > 0 ? _shadowHostSize.Height : child.ActualHeight;
 
 			if (_shadowCanvas is null)
 			{
@@ -269,7 +305,7 @@ namespace Microsoft.Maui.Platform
 				CachedChildren.Insert(0, _shadowCanvas);
 			}
 
-			var ttv = Child.TransformToVisual(_shadowCanvas);
+			var ttv = child.TransformToVisual(_shadowCanvas);
 			global::Windows.Foundation.Point offset = ttv.TransformPoint(new global::Windows.Foundation.Point(0, 0));
 
 			// The host only carries the shadow's composition visual. It deliberately has no Fill:
@@ -278,7 +314,7 @@ namespace Microsoft.Maui.Platform
 			// captures and hit testing beyond the composition clip, unlike the same view without a shadow.
 			_shadowHost = new UI.Xaml.Shapes.Rectangle()
 			{
-				Visibility = Child.Visibility,
+				Visibility = child.Visibility,
 				Width = width,
 				Height = height
 			};
